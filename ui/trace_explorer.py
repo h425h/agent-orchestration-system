@@ -1,4 +1,5 @@
 # ui/trace_explorer.py
+import json
 import uuid
 
 import streamlit as st
