@@ -71,6 +71,12 @@ def test_identifiers_are_kept_whole_and_in_parts():
     assert {"co_flags", "flag", "cps-230", "230", "httpserver", "server"} <= set(found)
 
 
+def test_a_figure_is_one_token():
+    assert tokens("pays $21,000 a month, or 1,234.50") == ["pay", "21000", "month", "1234.50"]
+    notes = [Document(str(i), "note", f"The company pays ${i}1,000 a month for item {i}.") for i in range(1, 9)]
+    assert Index.from_documents(notes).search("$21,000", k=1, mode="keyword")[0].chunk.doc_id == "2"
+
+
 def test_exact_code_is_found():
     assert "CPS-230" in Index.from_documents([HANDBOOK]).search("CPS-230", k=1)[0].chunk.section
 
@@ -108,14 +114,24 @@ def test_unknown_mode_is_an_error():
         Index.from_documents([HANDBOOK]).search("leave", mode="magic")
 
 
-def test_several_phrasings_are_fused():
+def test_each_phrasing_brings_in_its_own_passages():
     noise = [Document(f"n{i}", f"n{i}", f"The program crashes when item {i} is missing.") for i in range(6)]
     wanted = Document("pdb", "pdb", "Enter post-mortem debugging of the given traceback.")
     index = Index.from_documents([*noise, wanted])
     question = "what do I do when the program crashes"
-    assert "pdb" not in {h.chunk.doc_id for h in index.search(question, k=2, mode="keyword")}
-    hits = index.search_many([question, "post-mortem debugging traceback"], k=2, mode="keyword")
+    assert "pdb" not in {h.chunk.doc_id for h in index.search(question, k=7, mode="keyword")}
+    hits = index.search_many([question, "post-mortem debugging traceback"], k=7, mode="keyword")
     assert "pdb" in {h.chunk.doc_id for h in hits}
+
+
+def test_an_exact_match_is_not_buried_by_the_vectors():
+    """Regression: with rank fusion the only passage holding the figure came tenth."""
+    from evals.dealroom import build
+
+    room = build(1)
+    task = room.tasks[1]
+    hits = room.workspace().search([task.evidence[0]], k=3)
+    assert "office-lease.md" in {h.chunk.doc_id for h in hits}
 
 
 def test_save_and_load_give_the_same_results(tmp_path):
@@ -155,7 +171,7 @@ def test_titan_embeddings_are_metered():
 def test_every_question_has_findable_evidence():
     corpus = " ".join(plain(d.text) for d in load_corpus())
     questions = load_questions("dev") + load_questions("test")
-    assert len({q["id"] for q in questions}) == len(questions) == 87
+    assert len({q["id"] for q in questions}) == len(questions) == 123
     for row in questions:
         assert row["evidence"] is None or plain(row["evidence"]) in corpus, row["id"]
 
@@ -169,7 +185,7 @@ def test_statistics():
 
 
 def test_retrieval_does_not_regress():
-    """A floor on the dev questions, set just below today's 25 of 36."""
+    """A floor on the dev questions, a little below today's score."""
     questions = [q for q in load_questions("dev") if q["evidence"]]
     index = Index.from_documents(load_corpus())
     found = sum(any(plain(q["evidence"]) in plain(h.chunk.text) for h in index.search(q["question"], k=5))

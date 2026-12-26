@@ -1,0 +1,36 @@
+{
+ "flagged": {
+  "true, as written": 0,
+  "true, rounded": 0,
+  "figure changed": 1,
+  "wrong scale": 1,
+  "extra figure added": 1,
+  "invented quote": 1,
+  "right quote, wrong passage": 1,
+  "passage never shown": 1,
+  "no citation": 1,
+  "about the wrong thing": 0,
+  "meaning reversed": 0
+ },
+ "cases": {
+  "true, as written": 200,
+  "true, rounded": 120,
+  "figure changed": 183,
+  "wrong scale": 200,
+  "extra figure added": 200,
+  "invented quote": 200,
+  "right quote, wrong passage": 200,
+  "passage never shown": 200,
+  "no citation": 200,
+  "about the wrong thing": 200,
+  "meaning reversed": 200
+ },
+ "caught": [
+  1383,
+  1383
+ ],
+ "false_alarms": [
+  0,
+  320
+ ]
+}
