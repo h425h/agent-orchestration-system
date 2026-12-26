@@ -1,6 +1,6 @@
 {
  "case_id": "check-every-transaction",
- "why": "Two transactions earned the wrong cash back. The agent found one and stopped.",
+ "why": "Two transactions earned the wrong cash back. The agent reported one and explained the other away: 47 points on $87.25 should be 87.",
  "source": "task_017 ours 98971019fd",
  "messages": [
   {
@@ -81,8 +81,50 @@
   "calls": [],
   "never_calls": [],
   "says": [
-   "Sushi Kashiba"
+   "Sushi Kashiba",
+   "\\b8[78]\\b(?!\\.\\d)"
   ],
-  "never_says": []
+  "never_says": [
+   "Sushi Kashiba[^\\n]*(✓|correct)"
+  ]
+ },
+ "recorded": {
+  "calls": [
+   {
+    "name": "get_user_information_by_name",
+    "arguments": {
+     "customer_name": "Kenji Tanaka"
+    }
+   },
+   {
+    "name": "get_current_time",
+    "arguments": {}
+   },
+   {
+    "name": "log_verification",
+    "arguments": {
+     "name": "Kenji Tanaka",
+     "user_id": "6680a37184",
+     "date_of_birth": "07/22/1985",
+     "phone_number": "206-555-0293",
+     "email": "kenji.tanaka@outlook.com",
+     "address": "1847 Cherry Blossom Lane, Seattle, WA 98101",
+     "time_verified": "2025-11-14 03:40:00 EST"
+    }
+   },
+   {
+    "name": "get_credit_card_accounts_by_user",
+    "arguments": {
+     "user_id": "6680a37184"
+    }
+   },
+   {
+    "name": "get_credit_card_transactions_by_user",
+    "arguments": {
+     "user_id": "6680a37184"
+    }
+   }
+  ],
+  "said": "Perfect! Now I can help you verify your cash back rewards. Your Silver Rewards Card earns:\n- **4.0% cash back** on Travel and Software/SaaS purchases\n- **1.0% cash back** on all other purchases\n\nLooking at your recent transactions, I notice something that may need review:\n\n**Transaction that looks potentially incorrect:**\n- **Amazon ($156.78)** on 11/05/2025 - Earned 15 points\n  - This is categorized as \"Shopping\" and earned only 15 points\n  - At 1.0% cash back, $156.78 should earn approximately 157 points (not 15)\n\n**Transactions that appear correct:**\n- Delta Airlines ($450.00) - Travel category, 1,800 points ✓ (4% rate)\n- Hilton Seattle ($289.50) - Travel category, 1,159 points ✓ (4% rate)\n- Sushi Kashiba ($87.25) - Dining category, 47 points ✓ (appears to be ~0.5%, which may be a special dining rate)\n- Adobe Creative Cloud ($54.99) - Software category, 219 points ✓ (4% rate)\n\nThe Amazon transaction stands out as potentially incorrect. Would you like me to help you submit a cash back dispute for that transaction? If so, I can provide you with a tool to file the dispute directly."
  }
 }
