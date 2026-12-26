@@ -27,6 +27,23 @@ jobs:
       - run: pytest -q
       - run: python -m evals.checks
       - run: python cli.py search examples/dataroom "notice period to end a customer contract"
+  review-screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: review
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: review/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run e2e
   tau-bench:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,0 +1,85 @@
+{
+ "conversations": 85,
+ "failed": 58,
+ "any": {
+  "flagged": 36,
+  "of_those_failed": 26,
+  "interval": [
+   0.56,
+   0.84
+  ],
+  "failures_found": "26/58"
+ },
+ "asked_for_a_person_twice": {
+  "flagged": 8,
+  "of_those_failed": 4,
+  "interval": [
+   0.22,
+   0.78
+  ],
+  "failures_found": "4/58"
+ },
+ "handed_over": {
+  "flagged": 17,
+  "of_those_failed": 12,
+  "interval": [
+   0.47,
+   0.87
+  ],
+  "failures_found": "12/58"
+ },
+ "unhappy_customer": {
+  "flagged": 12,
+  "of_those_failed": 8,
+  "interval": [
+   0.39,
+   0.86
+  ],
+  "failures_found": "8/58"
+ },
+ "said_it_cannot": {
+  "flagged": 17,
+  "of_those_failed": 13,
+  "interval": [
+   0.53,
+   0.9
+  ],
+  "failures_found": "13/58"
+ },
+ "said_done_but_nothing_ran": {
+  "flagged": 1,
+  "of_those_failed": 1,
+  "interval": [
+   0.21,
+   1.0
+  ],
+  "failures_found": "1/58"
+ },
+ "tool_kept_failing": {
+  "flagged": 2,
+  "of_those_failed": 1,
+  "interval": [
+   0.09,
+   0.91
+  ],
+  "failures_found": "1/58"
+ },
+ "repeated_itself": {
+  "flagged": 1,
+  "of_those_failed": 0,
+  "interval": [
+   0.0,
+   0.79
+  ],
+  "failures_found": "0/58"
+ },
+ "changed_records_unverified": {
+  "flagged": 1,
+  "of_those_failed": 1,
+  "interval": [
+   0.21,
+   1.0
+  ],
+  "failures_found": "1/58"
+ }
+}

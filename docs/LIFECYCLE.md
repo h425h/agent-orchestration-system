@@ -12,6 +12,24 @@ Building an agent is the easy part. This is how a change reaches customers witho
 | Gate | `lifecycle/gate.py`: a release goes live only if nothing that worked now fails, it solves no less, and it costs at most 25% more per solved test |
 | Roll back | One command. The history of live releases is never erased |
 
+## The review screen
+
+`review/` is a React and TypeScript app for the review step. It holds 85 recorded practice conversations; the unseen tasks are left out, and a
+test makes sure of it.
+
+```bash
+cd review && npm ci && npm run build && cd ..
+python -m lifecycle review        # http://127.0.0.1:8765
+```
+
+1. **Decide first.** The benchmark's verdict appears only after you give yours, so it cannot bias you. The header shows how often you agree.
+2. **Mark** the customer message after which it went wrong. The agent's next turn is what the test will replay.
+3. **Say what should have happened.** The screen tries your test on the recording straight away. A test that passes there would miss the mistake, and cannot be saved.
+
+Run as above, the button writes the test into `lifecycle/regressions/`. The server rebuilds it from the recording and ignores any conversation
+text the browser sends. Hosted as a static site, the button downloads the file instead. The rules exist twice, in `review/src/logic.ts` and
+`lifecycle/cases.py`; both test suites check the same examples, so they cannot drift apart.
+
 ## Regression tests from real failures
 
 Each came from a live conversation on tau-bench that our own agent got wrong.
@@ -50,3 +68,14 @@ The gate answers both questions separately. Applied to our own pilot, it **block
 task 032, which the stock agent solved. With one attempt per task that may be luck, and the way to find out is more attempts, not an exception.
 
 With 12 tests gained and none lost it would say "proven better"; with 3 it would not, because three wins can be luck.
+
+## What was tried and left out: warning signs
+
+Production has no right answers to compare with, so monitoring usually watches for signs: an unhappy customer, a hand-over, a tool that keeps
+failing. On the 85 recorded conversations, which tau-bench has scored, these signs were **hardly better than chance** (`python -m evals.signals`):
+
+- 58 of 85 conversations failed (68%). Of the 36 with a warning sign, 26 failed (72%).
+- 32 of the 58 failures had no sign at all. The conversation read well and the result was wrong.
+
+A stricter check, "did the agent skip a lookup that the same procedure names?", would have stopped 22 of 76 correct actions. Neither is used.
+For this agent, a person reading the conversation or a check of the final records is what finds mistakes.
