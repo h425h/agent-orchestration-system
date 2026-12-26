@@ -58,7 +58,7 @@ def main(argv=None) -> int:
     commands.add_parser("release").add_argument("--note", required=True)
     run_tests = commands.add_parser("test")
     run_tests.add_argument("release")
-    run_tests.add_argument("--attempts", type=int, default=1)
+    run_tests.add_argument("--attempts", type=int, default=gate.ATTEMPTS)
     run_tests.add_argument("--max-usd", type=float, default=0.15, help="limit per test")
     commands.add_parser("promote").add_argument("release")
     args = parser.parse_args(argv)

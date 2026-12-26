@@ -67,6 +67,9 @@ python -m lifecycle rollback
 The gate answers both questions separately. Applied to our own pilot, it **blocks our agent**: both solved 1 of 7, but ours failed
 task 032, which the stock agent solved. With one attempt per task that may be luck, and the way to find out is more attempts, not an exception.
 
+The gate also reports how many tests passed on **every** attempt. Each test runs three times by default, because an agent that is right once may not
+be right twice.
+
 With 12 tests gained and none lost it would say "proven better"; with 3 it would not, because three wins can be luck.
 
 ## What was tried and left out: warning signs

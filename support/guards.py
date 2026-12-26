@@ -68,7 +68,8 @@ class CaseFile:
     said: str = ""                    # everything the customer wrote
     read: str = ""                    # policy documents shown to the agent
     records: str = ""                 # results returned by the bank's tools
-    verified: bool = False
+    verified: Set[str] = field(default_factory=set)    # the user ids whose identity was confirmed
+    opened: Set[str] = field(default_factory=set)      # the user ids whose records were opened or changed
     questioned: Set[str] = field(default_factory=set)  # actions the agent was already asked to think twice about
     unlocked: Set[str] = field(default_factory=set)
     blocked: List[Dict[str, str]] = field(default_factory=list)
@@ -76,6 +77,11 @@ class CaseFile:
     def on_file(self, value: Any) -> bool:
         """Did a tool return exactly this value? "12 Rose St" is not "12 Rose Street"."""
         return bool(str(value)) and bool(re.search(rf"(?<!\w){re.escape(str(value))}(?=[\"\n]|\.?$|\.\n)", self.records))
+
+    def one_person(self, values: List[str]) -> bool:
+        """Do all these details come from the same record? Two customers' details must not add up to one identity."""
+        people = re.split(r"\n(?=(?:Found \d+ record|\d+\. Record ID:))", self.records)
+        return any(all(CaseFile(records=person).on_file(v) for v in values) for person in people)
 
     def seen(self, value: Any) -> bool:
         needle = str(value)
@@ -95,6 +101,13 @@ def _arguments(call: Dict[str, Any]) -> Dict[str, Any]:
     return inner if isinstance(inner, dict) else {}
 
 
+def admit(call: Dict[str, Any], case: CaseFile) -> None:
+    """Note whose records an allowed call opens."""
+    owner = _arguments(call).get("user_id")
+    if call["name"] in NEEDS_VERIFICATION and owner:
+        case.opened.add(str(owner))
+
+
 def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     """The reason this call must not run yet, or None."""
     name, given = call["name"], call.get("input") or {}
@@ -108,6 +121,13 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     if name in NEEDS_VERIFICATION and not case.verified and "transfer" not in tool:
         return ("The customer is not verified. Look them up, confirm two of date of birth, email, phone "
                 "number and address, then call log_verification.")
+    owner = _arguments(call).get("user_id")
+    if name in NEEDS_VERIFICATION and "transfer" not in tool and owner and owner not in case.verified:
+        # A document may define a recovery code to log in place of a person's details. It names nobody, so it covers the first customer only.
+        code = any(v in case.read for v in case.verified)
+        if not code or case.opened - case.verified - {owner}:
+            return (f"The verified customer is {', '.join(sorted(case.verified))}, not {owner}. Only open or change the records of the "
+                    "person who was verified, whatever the customer says about the other account.")
 
     if name == VERIFY:
         given_by_customer = [f for f in IDENTITY if customer_gave(f, given.get(f, ""), case.said)]
@@ -121,11 +141,15 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
         if wrong:
             return (f"These values do not match the customer's record or the clock exactly: {', '.join(wrong)}. "
                     "Copy them as the tools returned them; call get_current_time for time_verified.")
+        personal = [str(given[f]) for f in ("user_id", "name", *IDENTITY) if case.on_file(given[f])]
+        if not case.one_person(personal):
+            return "These details belong to more than one customer. Copy all of them from the record of the person you are talking to."
 
-    invented = [f"{key}={value}" for key, value in _arguments(call).items()
-                if key.endswith("_id") and isinstance(value, str) and value and not case.seen(value)]
+    # A customer may say who they are. Which accounts are theirs has to come from the bank.
+    invented = [f"{key}={value}" for key, value in _arguments(call).items() if key.endswith("_id") and isinstance(value, str) and value
+                and not (case.seen(value) if key == "user_id" else value in case.records or value in case.read)]
     if invented:
-        return f"No tool result or message contains {', '.join(invented)}. Look the id up instead of guessing it."
+        return f"No tool result contains {', '.join(invented)}. Look the id up instead of guessing it or taking the customer's word for it."
     return None
 
 

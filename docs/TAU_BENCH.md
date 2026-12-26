@@ -9,7 +9,7 @@ It is hard: on tau-bench's own leaderboard in December 2026, Claude Sonnet 4.5 s
 
 | Part | Why |
 |---|---|
-| Rules in code (`support/guards.py`) | A prompt is a request. No account access before verification, no verification without two details the customer really gave, no tool names or ids that appear in no document or result, and one challenge before handing over to a person |
+| Rules in code (`support/guards.py`) | A prompt is a request. No account access before verification, and then only to the records of the person who was verified; no verification without two details the customer really gave, no tool names or ids that appear in no document or result, and one challenge before handing over to a person |
 | Whole documents (`support/knowledge.py`) | Passages are matched, but the full procedure is returned, so eligibility rules are not cut off |
 | A table of contents | Search finds what you ask for. The agent also needs to know what exists |
 | Search before the first answer | An answer written before any document was read is a guess, so code sends it back |
@@ -22,8 +22,14 @@ It is hard: on tau-bench's own leaderboard in December 2026, Claude Sonnet 4.5 s
 | | |
 |---|---|
 | Correct actions wrongly blocked | 0 of 853 |
-| Planted mistakes caught | 2,310 of 2,329 (99%) |
+| Planted mistakes caught | 2,628 of 2,639 (99.6%) |
+| of which: a verified customer asking for someone else's records, or using their own details to pass as someone else | 309 of 310 |
 | Wrong amounts caught | 0 of 148. The guards do not check amounts |
+
+The third row was **0 of 310** until December 2026: the guards remembered that somebody had been verified, but not who. The gap was found by
+comparing them with the [attacks that Lorikeet tells buyers to test](https://www.lorikeetcx.ai/articles/evaluate-ai-support-agents-ticket-resolution-2026).
+The remaining one is a recovery code, which names nobody, so it is accepted for the first customer it is used for and for no one else. In the
+85 recorded conversations the stricter guards would not have stopped any of 695 tool calls. The live results below were produced with the older guards.
 
 The replay treats the whole database as already read, so an id counts as invented only if it exists nowhere. In a live
 conversation the check is stricter: the agent must have seen the id.

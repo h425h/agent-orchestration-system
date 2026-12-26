@@ -166,3 +166,11 @@ def test_the_final_comparison_is_reported_as_it_stands():
     decision = gate.decide(stock, ours)
     assert len(both) == 9 and sum(r["passed"] for r in stock) == sum(r["passed"] for r in ours) == 1
     assert not decision.allowed and "Not proven better" in decision.evidence
+
+
+def test_the_gate_reports_how_reliable_a_release_is():
+    def runs(*passed):
+        return [{"test": "a", "passed": p, "usd": 0.01} for p in passed]
+    flaky = gate.decide(runs(True, False, True), runs(True, True, False))
+    assert flaky.allowed and "every attempt: 0 of 1 (live: 0)" in flaky.evidence and "ran only" not in flaky.evidence
+    assert "ran only 1 time;" in gate.decide(runs(True), runs(True)).evidence

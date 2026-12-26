@@ -98,7 +98,7 @@ Code cannot see the last two, so a reviewer model is asked to look for them. How
 **Customer support agent on Sierra's tau-bench** ([method and full results](docs/TAU_BENCH.md)). A simulated customer, real tool
 calls, and a score based on the final database:
 
-- The code guards allowed all 853 correct actions in the benchmark and caught 2,310 of 2,329 planted mistakes.
+- The code guards allowed all 853 correct actions in the benchmark and caught 2,628 of 2,639 planted mistakes.
 - In a first live pilot on Claude Haiku 4.5, our agent and tau-bench's own agent each solved 1 of 7 unseen tasks. That is too
   few to show a difference, and no improvement is claimed. A larger comparison with Claude Sonnet 4.6 was stopped early by an AWS daily limit after 9 of 64 unseen tasks: again 1 solved by each. Our own release gate blocks our agent.
 

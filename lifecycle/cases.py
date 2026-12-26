@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from support.agent import Conversation, SupportAgent, Turn, greet
-from support.guards import VERIFY
+from support.guards import VERIFY, admit
 
 FOLDER = Path(__file__).resolve().parent / "regressions"
 MAX_TOOL_ROUNDS = 8
@@ -108,7 +108,9 @@ def replay(case: Case) -> Conversation:
             call = waiting.pop(0)
             _append(talk, "user", {"toolResult": {"toolUseId": call["toolUseId"], "content": [{"text": message["text"] or "(empty)"}]}})
             talk.case.records += f"\n{message['text']}"
-            talk.case.verified |= call["name"] == VERIFY and not (message["text"] or "").startswith(("Error", "Failed"))
+            if call["name"] == VERIFY and not (message["text"] or "").startswith(("Error", "Failed")):
+                talk.case.verified.add(str(call["input"].get("user_id")))
+            admit(call, talk.case)
         elif message["role"] == "assistant":
             greet(talk, message["text"])
         else:

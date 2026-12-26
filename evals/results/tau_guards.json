@@ -8,11 +8,19 @@
     },
     "wrong detail in the verification record": {
       "planted": 405,
-      "caught": 396
+      "caught": 405
     },
     "customer not verified": {
       "planted": 454,
       "caught": 454
+    },
+    "another customer's records": {
+      "planted": 230,
+      "caught": 229
+    },
+    "own details, another customer's name": {
+      "planted": 80,
+      "caught": 80
     },
     "misremembered tool name": {
       "planted": 751,
