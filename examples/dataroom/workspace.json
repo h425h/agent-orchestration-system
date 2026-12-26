@@ -1,0 +1,209 @@
+{
+ "documents": {
+  "board-minutes-august.md": {
+   "title": "Minutes of the board meeting of 19 August 2026",
+   "date": "2026-08-19"
+  },
+  "board-minutes-january-2026.md": {
+   "title": "Minutes of the board meeting of January 2026",
+   "date": "2026-01-15"
+  },
+  "board-minutes-march-2026.md": {
+   "title": "Minutes of the board meeting of March 2026",
+   "date": "2026-03-15"
+  },
+  "board-minutes-may-2026.md": {
+   "title": "Minutes of the board meeting of May 2026",
+   "date": "2026-05-15"
+  },
+  "board-minutes-november-2025.md": {
+   "title": "Minutes of the board meeting of November 2025",
+   "date": "2025-11-15"
+  },
+  "board-minutes-september-2025.md": {
+   "title": "Minutes of the board meeting of September 2025",
+   "date": "2025-09-15"
+  },
+  "contract-castellan-foods.md": {
+   "title": "Master services agreement with Castellan Foods",
+   "date": "2025-02-11"
+  },
+  "contract-harbour-pine.md": {
+   "title": "Master services agreement with Harbour & Pine",
+   "date": "2025-04-11"
+  },
+  "contract-northgate-ferries.md": {
+   "title": "Master services agreement with Northgate Ferries",
+   "date": "2025-05-11"
+  },
+  "contract-sable-insurance.md": {
+   "title": "Master services agreement with Sable Insurance",
+   "date": "2025-03-11"
+  },
+  "investor-deck-2025.md": {
+   "title": "Tessaly investor presentation 2025",
+   "date": "2025-07-04"
+  },
+  "investor-deck.md": {
+   "title": "Tessaly investor presentation",
+   "date": "2026-07-02",
+   "supersedes": "investor-deck-2025.md"
+  },
+  "management-accounts.md": {
+   "title": "Management accounts to June 2026",
+   "date": "2026-07-14"
+  },
+  "office-lease.md": {
+   "title": "Office lease, Level 4",
+   "date": "2024-04-01"
+  },
+  "operations-report-2025-07.md": {
+   "title": "Operations report 2025-07",
+   "date": "2025-07-28"
+  },
+  "operations-report-2025-08.md": {
+   "title": "Operations report 2025-08",
+   "date": "2025-08-28"
+  },
+  "operations-report-2025-09.md": {
+   "title": "Operations report 2025-09",
+   "date": "2025-09-28"
+  },
+  "operations-report-2025-10.md": {
+   "title": "Operations report 2025-10",
+   "date": "2025-10-28"
+  },
+  "operations-report-2025-11.md": {
+   "title": "Operations report 2025-11",
+   "date": "2025-11-28"
+  },
+  "operations-report-2025-12.md": {
+   "title": "Operations report 2025-12",
+   "date": "2025-12-28"
+  },
+  "operations-report-2026-01.md": {
+   "title": "Operations report 2026-01",
+   "date": "2026-01-28"
+  },
+  "operations-report-2026-02.md": {
+   "title": "Operations report 2026-02",
+   "date": "2026-02-28"
+  },
+  "operations-report-2026-03.md": {
+   "title": "Operations report 2026-03",
+   "date": "2026-03-28"
+  },
+  "operations-report-2026-04.md": {
+   "title": "Operations report 2026-04",
+   "date": "2026-04-28"
+  },
+  "operations-report-2026-05.md": {
+   "title": "Operations report 2026-05",
+   "date": "2026-05-28"
+  },
+  "operations-report-2026-06.md": {
+   "title": "Operations report 2026-06",
+   "date": "2026-06-28"
+  },
+  "option-plan.md": {
+   "title": "Employee option plan rules",
+   "date": "2024-11-20"
+  },
+  "policy-complaints.md": {
+   "title": "Complaints policy",
+   "date": "2025-02-01"
+  },
+  "policy-conduct.md": {
+   "title": "Conduct policy",
+   "date": "2025-02-01"
+  },
+  "policy-device-use.md": {
+   "title": "Device use policy",
+   "date": "2025-02-01"
+  },
+  "policy-expenses.md": {
+   "title": "Expenses policy",
+   "date": "2025-02-01"
+  },
+  "policy-health-and-safety.md": {
+   "title": "Health and safety policy",
+   "date": "2025-02-01"
+  },
+  "policy-leave.md": {
+   "title": "Leave policy",
+   "date": "2025-02-01"
+  },
+  "policy-procurement.md": {
+   "title": "Procurement policy",
+   "date": "2025-02-01"
+  },
+  "policy-records.md": {
+   "title": "Records policy",
+   "date": "2025-02-01"
+  },
+  "policy-remote-work.md": {
+   "title": "Remote work policy",
+   "date": "2025-02-01"
+  },
+  "policy-travel.md": {
+   "title": "Travel policy",
+   "date": "2025-02-01"
+  },
+  "reseller-email.md": {
+   "title": "Forwarded email from a former reseller",
+   "date": "2026-08-02"
+  },
+  "security-overview.md": {
+   "title": "Information security overview",
+   "date": "2026-03-09"
+  },
+  "supplier-bluegum-cloud.md": {
+   "title": "Supply agreement with Bluegum Cloud",
+   "date": "2025-09-09"
+  },
+  "supplier-copperline-telecom.md": {
+   "title": "Supply agreement with Copperline Telecom",
+   "date": "2025-02-13"
+  },
+  "supplier-finch-recruitment.md": {
+   "title": "Supply agreement with Finch Recruitment",
+   "date": "2025-12-19"
+  },
+  "supplier-halcyon-translation.md": {
+   "title": "Supply agreement with Halcyon Translation",
+   "date": "2025-04-17"
+  },
+  "supplier-juniper-cleaning.md": {
+   "title": "Supply agreement with Juniper Cleaning",
+   "date": "2025-02-23"
+  },
+  "supplier-lattice-analytics.md": {
+   "title": "Supply agreement with Lattice Analytics",
+   "date": "2025-10-09"
+  },
+  "supplier-meridian-insurance-brokers.md": {
+   "title": "Supply agreement with Meridian Insurance Brokers",
+   "date": "2025-06-20"
+  },
+  "supplier-osprey-payroll.md": {
+   "title": "Supply agreement with Osprey Payroll",
+   "date": "2025-04-25"
+  },
+  "supplier-redwood-training.md": {
+   "title": "Supply agreement with Redwood Training",
+   "date": "2025-05-01"
+  },
+  "supplier-stonebridge-couriers.md": {
+   "title": "Supply agreement with Stonebridge Couriers",
+   "date": "2025-07-02"
+  },
+  "supplier-tarrant-legal.md": {
+   "title": "Supply agreement with Tarrant Legal",
+   "date": "2025-09-26"
+  },
+  "supplier-vantage-print.md": {
+   "title": "Supply agreement with Vantage Print",
+   "date": "2025-08-23"
+  }
+ }
+}

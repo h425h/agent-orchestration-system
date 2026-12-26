@@ -35,7 +35,7 @@ from agents.graph import create_agent_graph
 from agents.resumption import pending_ticket_ids
 from agents.state import initial_state
 from agents.supervisor import PlanningError
-from evals.dealroom import Room, Task, rooms
+from evals.dealroom import Room, Task, rooms, write
 from evals.grading import NOT_FOUND, Answer, grade
 from evals.stats import bootstrap_interval, mcnemar
 from memory.checkpointer import get_sqlite_checkpointer
@@ -105,13 +105,7 @@ class Systems:
     def _graph(self, room: Room, task: Task, mode: str) -> Answer:
         with tempfile.TemporaryDirectory() as folder:
             docs = Path(folder) / "docs"
-            docs.mkdir()
-            for d in room.documents:
-                (docs / d.doc_id).write_text(d.text, encoding="utf-8")
-            (docs / "workspace.json").write_text(json.dumps({"documents": {
-                d.doc_id: {"title": d.title, "date": d.metadata["date"],
-                           **({"supersedes": "investor-deck-2025.md"} if d.doc_id == "investor-deck.md" else {})}
-                for d in room.documents}}))
+            write(room, docs)
             checkpointer = get_sqlite_checkpointer(str(Path(folder) / "state.db"))
             app = create_agent_graph(checkpointer=checkpointer)
             config = {"configurable": {"thread_id": f"eval-{uuid.uuid4().hex[:8]}"}}

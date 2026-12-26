@@ -25,6 +25,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: ruff check .
       - run: pytest -q
+      - run: python -m evals.checks
+      - run: python cli.py search examples/dataroom "notice period to end a customer contract"
   secrets:
     runs-on: ubuntu-latest
     steps:
