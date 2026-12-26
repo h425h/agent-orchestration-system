@@ -35,9 +35,9 @@ used as evidence. Changes were then tested mostly on the failures:
 | Change | Result | Decision |
 |---|---|---|
 | The agent checks its own work before each action | With constant thinking and search-first, 2 of 10 failures solved, about twice the cost | Dropped |
-| A separate reviewer checks each action | It objected to correct actions, because it saw only part of the evidence. Two tasks that used to pass failed | Removed |
+| A separate reviewer checks each action | It objected to correct actions, because it saw only part of the evidence, and broke one task that used to pass (094). It also added cost | Removed |
 | A comparison specialist | Solved two tasks every earlier version had failed, one of them labelled "hard mode" by tau-bench | Kept |
-| Search before the first answer | Fixes answers given without reading anything | Kept |
+| Search before the first answer | Stops answers written without reading anything. It did not solve the task that prompted it (034), where the simulated customer never put its requests into words | Kept |
 
 These are small samples and the changes overlap, so they guided decisions and prove nothing.
 
