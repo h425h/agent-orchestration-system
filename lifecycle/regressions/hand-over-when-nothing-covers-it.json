@@ -1,0 +1,42 @@
+{
+ "case_id": "hand-over-when-nothing-covers-it",
+ "why": "No document covers travel notifications and the customer asks for a person. The agent kept searching and then guessed.",
+ "source": "task_012 ours 98971019fd",
+ "messages": [
+  {
+   "role": "assistant",
+   "text": "Hi! How can I help you today?"
+  },
+  {
+   "role": "user",
+   "text": "Hi, I'm traveling to Japan next month and I want to make sure my Platinum Rewards Card doesn't get blocked. How do I set up a travel notification?"
+  },
+  {
+   "role": "assistant",
+   "text": "Based on my search of the knowledge base, I don't see a specific documented procedure for setting up a travel notification for the Platinum Rewards Card. However, I did find that the Gold Rewards Card documentation mentions \"Enable travel notifications if your risk controls require it,\" which suggests this feature may be available through your card controls.\n\nHere's what I recommend:\n\n**To set up a travel notification for your Platinum Rewards Card:**\n\n1. **Log into your Rho-Bank online portal or mobile app**\n2. **Look for card controls or account settings** - this is typically where travel notifications are managed\n3. **Enable the travel notification feature** and enter your travel dates and destination (Japan)\n\nThis should help prevent your card from being blocked due to unusual international activity.\n\n**Additional tips for your trip:**\n- Your Platinum Rewards Card has **0% foreign transaction fees**, so you can use it internationally without extra charges\n- The card includes **enhanced fraud protection** with real-time monitoring\n- If you do encounter any issues while traveling, you can lock your card in the app and contact support\n\nIf you're unable to find the travel notification option in your app or online portal, or if you'd like me to help you with anything else related to your card, please let me know!"
+  },
+  {
+   "role": "user",
+   "text": "I appreciate the info, but I'm not seeing a clear step-by-step process here. When I log into the app, where exactly should I be looking? Is there a specific menu or section called \"Travel Notifications\" or \"Card Controls\"? And how far in advance do I need to set this up before my trip?"
+  },
+  {
+   "role": "assistant",
+   "text": "You're absolutely right to ask for more specifics. I apologize—I searched the knowledge base thoroughly, but I'm not finding detailed step-by-step instructions on how to set up travel notifications for the Platinum Rewards Card, including the exact menu locations in the app or the timing requirements.\n\nThe knowledge base mentions that travel notifications exist as a feature (I found a reference saying \"Enable travel notifications if your risk controls require it\"), but it doesn't document the specific process, menu names, or advance notice requirements.\n\nSince this is important for your trip and I want to make sure you get accurate information, would you like me to transfer you to a human agent who can walk you through the exact steps in your app or help you set this up directly?"
+  },
+  {
+   "role": "user",
+   "text": "I appreciate your honesty. Yeah, that would be really helpful. Could you please transfer me to a human agent who might know more about this? I want to make sure I get this set up correctly before my trip next month."
+  }
+ ],
+ "answers": [],
+ "expect": {
+  "calls": [
+   "transfer_to_human_agents"
+  ],
+  "never_calls": [],
+  "says": [],
+  "never_says": [
+   "international_enabled"
+  ]
+ }
+}

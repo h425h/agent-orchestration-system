@@ -103,6 +103,13 @@ def bank_documents() -> List[Document]:
 _here = threading.local()  # the conversation each thread is running, for the record
 
 
+def bank_setup() -> tuple:
+    """The bank's tools and policy, without a conversation."""
+    from tau2.domains.banking_knowledge.environment import get_environment
+    bank = get_environment(retrieval_variant="bm25")
+    return to_specs([t.openai_schema for t in bank.get_tools()]), bank.get_policy()
+
+
 def register_agents(model: BedrockLLM) -> None:
     from tau2.agent.base_agent import HalfDuplexAgent
     from tau2.data_model.message import AssistantMessage, MultiToolMessage, ToolCall, ToolMessage

@@ -94,7 +94,7 @@ def well_formed(turns):
 def test_a_whole_case_with_a_blocked_call_and_a_mixed_reply():
     unlock = (UNLOCK, {"agent_tool_name": "close_account_1111"})
     model = Script([unlock], [(SEARCH, {"query": "close account"}), ("get_current_time", {})], [unlock], "Done.")
-    agent = SupportAgent(model, [], "Be kind.", Knowledge(DOCS))
+    agent = SupportAgent(model, [{"toolSpec": {"name": n}} for n in ("get_current_time", UNLOCK)], "Be kind.", Knowledge(DOCS))
     talk = Conversation()
     greet(talk, "Hi! How can I help?")
 
@@ -108,6 +108,14 @@ def test_a_whole_case_with_a_blocked_call_and_a_mixed_reply():
     for prompt in model.prompts:
         well_formed(prompt)
     assert "KB_search" in readable(talk)
+
+
+def test_a_tool_that_was_never_offered_is_blocked():
+    """Regression: a live agent called a tool by a name it had read, which skipped every other check."""
+    model = Script([("close_account_1111", {"user_id": "u77"})], "Sorry.")
+    talk = Conversation()
+    turn = SupportAgent(model, [{"toolSpec": {"name": UNLOCK}}], "", Knowledge(DOCS)).hear(talk, "Close it")
+    assert turn.text == "Sorry." and "no tool called" in talk.case.blocked[0]["reason"]
 
 
 def test_a_document_is_only_paid_for_once():

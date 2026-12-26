@@ -23,3 +23,7 @@ Thumbs.db
 *.db
 *.sqlite
 orchestrator_chroma/
+
+# Local results of support agent runs
+tau_runs*
+releases/

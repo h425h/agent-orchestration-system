@@ -112,7 +112,7 @@ calls, and a score based on the final database:
 
 ## Layout
 
-The customer support agent is in `support/`, and its benchmark bridge in `evals/tau_bench.py`.
+The customer support agent is in `support/`, its benchmark bridge in `evals/tau_bench.py`, and its releases, regression tests and release gate in `lifecycle/` ([how it works](docs/LIFECYCLE.md)).
 
 ```
 agents/    graph, specialists, reviewer, approvals, the Bedrock client
