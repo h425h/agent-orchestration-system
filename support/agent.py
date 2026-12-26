@@ -1,0 +1,162 @@
+"""
+The support agent's turn: read, search, check, act.
+
+It knows nothing about who is on the other side. A caller passes in what the customer said or what
+the tools returned, and gets back either a message for the customer or tool calls to run.
+"""
+import json
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+from support.guards import UNLOCK, VERIFY, CaseFile, check
+from support.knowledge import Knowledge
+
+SEARCH = "KB_search"
+MAX_INNER_STEPS = 10
+
+INSTRUCTIONS = """You are a customer service agent. Follow the policy below exactly.
+
+How to work:
+- The customer sees only messages you write without a tool call. Text next to a tool call is a private note.
+- Before you act or advise, search the knowledge base for the procedure, and search again for each new product,
+  rule or tool it mentions. Read eligibility rules, limits and exceptions before you recommend anything.
+- When a request has several parts, finish every part. When a procedure has several steps, do every step, in order.
+- Use exact names, ids, amounts and dates from tool results and documents. Work out any sum step by step.
+- Collect every fact the procedure needs from the customer before a call that changes something.
+- Do only what the customer asked for and the policy allows. Do not offer extra actions.
+- If a call is blocked or fails, read the reason and fix the cause. Do not repeat it unchanged.
+- Keep messages short: one question or one clear answer at a time."""
+
+
+@dataclass
+class Turn:
+    """What the agent wants to happen next: say something, or run some tools."""
+    text: str = ""
+    calls: List[Dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
+class Conversation:
+    turns: List[Dict[str, Any]] = field(default_factory=list)
+    case: CaseFile = field(default_factory=CaseFile)
+    searches: List[Dict[str, Any]] = field(default_factory=list)
+    shown: set = field(default_factory=set)
+    # Results already known for the tool calls of the last reply, waiting for the rest.
+    held: Dict[str, str] = field(default_factory=dict)
+    asked: List[Dict[str, Any]] = field(default_factory=list)
+
+
+class SupportAgent:
+    def __init__(self, model, tools: List[Dict[str, Any]], policy: str, knowledge: Optional[Knowledge] = None,
+                 guards: bool = True, instructions: str = INSTRUCTIONS):
+        """`tools` are Converse toolSpecs. Without `knowledge`, KB_search is passed on like any other tool."""
+        self.model, self.tools, self.knowledge, self.guards = model, tools, knowledge, guards
+        self.system = f"{instructions}\n\n<policy>\n{policy}\n</policy>"
+
+    def hear(self, talk: Conversation, text: str) -> Turn:
+        """The customer said something."""
+        talk.case.said += f"\n{text}"
+        _add(talk.turns, "user", [{"text": text}])
+        return self._next(talk)
+
+    def receive(self, talk: Conversation, results: List[Tuple[str, str, bool]]) -> Turn:
+        """The tools answered: (call id, content, failed)."""
+        names = {call["toolUseId"]: call for call in talk.asked}
+        for call_id, content, failed in results:
+            talk.held[call_id] = content
+            call = names.get(call_id, {"name": "", "input": {}})
+            failed = failed or content.startswith(("Error", "Failed"))
+            if call["name"] == SEARCH:
+                talk.case.read += f"\n{content}"
+            else:
+                talk.case.records += f"\n{content}"
+            if call["name"] == VERIFY and not failed:
+                talk.case.verified = True
+            if call["name"] == UNLOCK and not failed:
+                talk.case.unlocked.add(str(call["input"].get("agent_tool_name")))
+        self._answer_calls(talk)
+        return self._next(talk)
+
+    def _next(self, talk: Conversation) -> Turn:
+        for _ in range(MAX_INNER_STEPS):
+            reply = self.model.converse(talk.turns, system_prompt=self.system, tools=self.tools, max_tokens=2000,
+                                        cache_prompt=True)
+            if not reply.tool_calls:
+                text = reply.text or "Is there anything else I can help you with?"
+                _add(talk.turns, "assistant", [{"text": text}])
+                return Turn(text=text)
+            talk.turns.append(reply.message)
+            talk.asked, talk.held = reply.tool_calls, {}
+            outgoing = []
+            verifying = False
+            for call in reply.tool_calls:
+                if call["name"] == SEARCH and self.knowledge:
+                    talk.held[call["toolUseId"]] = self._search(talk, str((call.get("input") or {}).get("query", "")))
+                    continue
+                # A verification that passed its own check counts for the calls that follow it in this reply.
+                before, talk.case.verified = talk.case.verified, talk.case.verified or verifying
+                reason = check(call, talk.case) if self.guards else None
+                talk.case.verified = before
+                if reason:
+                    talk.case.blocked.append({"tool": call["name"], "reason": reason})
+                    talk.held[call["toolUseId"]] = f"Blocked, not run: {reason}"
+                    continue
+                verifying = verifying or call["name"] == VERIFY
+                outgoing.append(call)
+            if outgoing:
+                return Turn(calls=outgoing)
+            self._answer_calls(talk)
+        text = "I'm sorry, I'm having trouble completing this. Would you like me to transfer you to a human agent?"
+        _add(talk.turns, "assistant", [{"text": text}])
+        return Turn(text=text)
+
+    def _answer_calls(self, talk: Conversation) -> None:
+        """Converse wants every call of a reply answered together, in one user turn."""
+        _add(talk.turns, "user", [
+            {"toolResult": {"toolUseId": c["toolUseId"], "content": [{"text": talk.held.get(c["toolUseId"], "No result.") or "(empty)"}]}}
+            for c in talk.asked])
+        talk.asked, talk.held = [], {}
+
+    def _search(self, talk: Conversation, query: str) -> str:
+        found = self.knowledge.search(query)
+        talk.searches.append({"query": query, "found": [d.doc_id for d in found]})
+        if not found:
+            return "Nothing found. Try other words."
+        parts = []
+        for document in found:
+            if document.doc_id in talk.shown:  # it is still in the conversation, so do not pay for it twice
+                parts.append(f"[{document.title}] was returned by an earlier search; see above.")
+                continue
+            talk.shown.add(document.doc_id)
+            talk.case.read += f"\n{document.title}\n{document.text}"
+            parts.append(f"[{document.title}]\n{document.text}")
+        return "\n\n---\n\n".join(parts)
+
+
+def _add(turns: List[Dict[str, Any]], role: str, content: List[Dict[str, Any]]) -> None:
+    """Converse needs the roles to alternate, starting with the user."""
+    if not turns and role == "assistant":
+        turns.append({"role": "user", "content": [{"text": "(The customer has connected.)"}]})
+    if turns and turns[-1]["role"] == role:
+        turns[-1] = {"role": role, "content": [*turns[-1]["content"], *content]}
+    else:
+        turns.append({"role": role, "content": content})
+
+
+def greet(talk: Conversation, text: str) -> None:
+    """Record an opening line that was already sent to the customer."""
+    _add(talk.turns, "assistant", [{"text": text}])
+
+
+def readable(talk: Conversation) -> str:
+    """The whole conversation, for a person reviewing it."""
+    lines = []
+    for turn in talk.turns:
+        for block in turn["content"]:
+            if "text" in block:
+                lines.append(f"{turn['role']}: {block['text']}")
+            elif "toolUse" in block:
+                lines.append(f"  -> {block['toolUse']['name']} {json.dumps(block['toolUse'].get('input'), ensure_ascii=False)}")
+            elif "toolResult" in block:
+                lines.append(f"  <- {block['toolResult']['content'][0]['text'][:600]}")
+    return "\n".join(lines)
