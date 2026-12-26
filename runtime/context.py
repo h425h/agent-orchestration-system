@@ -17,7 +17,7 @@ class BudgetExceeded(RuntimeError):
 
 @dataclass(frozen=True)
 class LLMCall:
-    """Measured usage of one model call."""
+    """Measured usage of one model call. `input_tokens` counts the whole prompt, cached or not."""
     model_id: str
     input_tokens: int
     output_tokens: int
@@ -25,7 +25,8 @@ class LLMCall:
     stop_reason: str = ""
     role: str = "unassigned"
     cost_usd: Optional[float] = None  # None: the model has no listed price
-    cached: bool = False
+    cached: bool = False              # answered from our own reply cache, so nothing was sent
+    prompt_cache_read: int = 0        # part of input_tokens that Bedrock re-read at a tenth of the price
 
 
 @dataclass

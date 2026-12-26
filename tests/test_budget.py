@@ -106,6 +106,32 @@ def test_failure_is_labelled_infrastructure_and_releases_the_reservation():
     assert run.budget.reserved_usd == 0 and run.budget.spent_usd == 0
 
 
+@pytest.mark.parametrize("message,expected", [
+    ("anthropic.claude-haiku-5-5 is not available for this account. Contact sales.", "this AWS account cannot use"),
+    ("User: arn:aws:iam::123456789012:user/x is not authorized to perform: bedrock:InvokeModel", "IAM user has no permission"),
+])
+def test_the_two_kinds_of_access_denied_are_told_apart(message, expected):
+    """Regression: both used to blame the IAM user."""
+    error = ClientError({"Error": {"Code": "AccessDeniedException", "Message": message}}, "Converse")
+    with run_scope(RunContext("r")), pytest.raises(ModelUnavailable, match=expected) as raised:
+        BedrockLLM(HAIKU, Client(error=error)).invoke(ASK)
+    assert "123456789012" not in str(raised.value)
+
+
+def test_cached_prompt_text_is_billed_at_its_own_rates():
+    model = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+    assert cost_usd(model, 1000, 0, cache_read=10_000, cache_write=2000) == pytest.approx(0.0045)
+    client = Client()
+    client.response["usage"].update(inputTokens=100, outputTokens=0, cacheReadInputTokens=9_900)
+    with run_scope(RunContext("r")) as run:
+        BedrockLLM(model, client).converse([{"role": "user", "content": [{"text": "hi"}]}], "rules",
+                                           [{"toolSpec": {"name": "t"}}], cache_prompt=True)
+    request = client.requests[0]
+    assert all("cachePoint" in part[-1] for part in (
+        request["system"], request["toolConfig"]["tools"], request["messages"][-1]["content"]))
+    assert run.calls[0].input_tokens == 10_000 and run.calls[0].cost_usd == pytest.approx(0.00109)
+
+
 def test_timeout_is_charged_at_the_worst_case():
     with run_scope(RunContext("r")) as run, pytest.raises(ModelUnavailable):
         BedrockLLM(HAIKU, Client(error=ReadTimeoutError(endpoint_url="x"))).invoke(ASK)

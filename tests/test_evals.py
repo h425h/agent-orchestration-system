@@ -26,7 +26,7 @@ class Oracle:
     def __init__(self, room):
         self.room, self.plans = room, {}
 
-    def converse(self, turns, system_prompt=None, tools=None, max_tokens=0):
+    def converse(self, turns, system_prompt=None, tools=None, max_tokens=0, cache_prompt=False):
         question = turns[0]["content"][0]["text"].split("\n\n")[0]
         task = next(t for t in self.room.tasks if t.question == question)
         shown = {}

@@ -122,7 +122,7 @@ def research(question: str, workspace: Workspace, feedback: Optional[str] = None
 
     for step in range(1, max_steps + 1):
         found.steps = step
-        reply = model.converse(turns, system_prompt=SYSTEM, tools=TOOLS, max_tokens=2000)
+        reply = model.converse(turns, system_prompt=SYSTEM, tools=TOOLS, max_tokens=2000, cache_prompt=True)
         turns.append(reply.message)
         if not reply.tool_calls:
             if reminded:

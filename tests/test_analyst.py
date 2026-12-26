@@ -40,7 +40,7 @@ class Script:
     def __init__(self, *turns):
         self.turns, self.seen = list(turns), []
 
-    def converse(self, turns, system_prompt=None, tools=None, max_tokens=0):
+    def converse(self, turns, system_prompt=None, tools=None, max_tokens=0, cache_prompt=False):
         self.seen.append(json.loads(json.dumps(turns)))
         turn = self.turns.pop(0)
         calls = turn if isinstance(turn, list) else []

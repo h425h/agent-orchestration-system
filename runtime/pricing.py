@@ -21,6 +21,10 @@ class Price:
     long_output: float = 0.0
     # Newer Claude models cost 10% more through a us./eu./jp./au. profile than through global.
     geo_premium: float = 1.0
+    # Prompt caching: text seen in the last five minutes is re-read at a tenth of the input price.
+    # Storing it the first time costs a quarter more.
+    cache_read_factor: float = 0.1
+    cache_write_factor: float = 1.25
 
 
 PRICES = {
@@ -40,13 +44,19 @@ def normalize_model_id(model_id: str) -> str:
     return _GEO_PREFIX.sub("", model_id)
 
 
-def cost_usd(model_id: str, input_tokens: int, output_tokens: int) -> Optional[float]:
-    """Cost of one call, or None when the model has no listed price (unknown, not free)."""
+def cost_usd(model_id: str, input_tokens: int, output_tokens: int, cache_read: int = 0,
+             cache_write: int = 0) -> Optional[float]:
+    """
+    Cost of one call, or None when the model has no listed price (unknown, not free).
+    `input_tokens` is the uncached part, as Bedrock reports it.
+    """
     price = PRICES.get(normalize_model_id(model_id))
     if price is None:
         return None
-    is_long = price.long_prompt_over is not None and input_tokens > price.long_prompt_over
+    prompt = input_tokens + cache_read + cache_write
+    is_long = price.long_prompt_over is not None and prompt > price.long_prompt_over
     rate_in, rate_out = (price.long_input, price.long_output) if is_long else (price.input, price.output)
+    billed = input_tokens + cache_read * price.cache_read_factor + cache_write * price.cache_write_factor
     prefix = _GEO_PREFIX.match(model_id)
     premium = price.geo_premium if prefix and prefix.group(1) != "global" else 1.0
-    return (input_tokens * rate_in + output_tokens * rate_out) * premium / 1_000_000
+    return (billed * rate_in + output_tokens * rate_out) * premium / 1_000_000

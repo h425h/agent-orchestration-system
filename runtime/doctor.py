@@ -2,7 +2,7 @@
 import os
 import subprocess
 
-from agents.bedrock_llm import MODEL_FAST, BedrockLLM, ModelUnavailable, project_ledger
+from agents.bedrock_llm import DEFAULT_MODEL, MODEL_FAST, BedrockLLM, ModelUnavailable, project_ledger
 from runtime.context import Budget, RunContext, run_scope
 from runtime.settings import ENV_FILE, source_of
 
@@ -43,6 +43,8 @@ def run_check() -> int:
             BedrockLLM(MODEL_FAST).invoke([{"role": "user", "content": "Reply with the word ready."}], max_tokens=20)
     except ModelUnavailable as exc:
         print(f"Live call:            failed. {exc}")
+        if "cannot use" in str(exc):
+            print(f"Try:                  MODEL_FAST={DEFAULT_MODEL}")
         return 1
     call = run.calls[0]
     print(f"Live call:            ok in {call.latency_ms:.0f} ms, ${call.cost_usd:.6f}")
