@@ -5,6 +5,7 @@ import sys
 
 from eval.replay import ReplayDebugger
 from main import run_orchestration_pipeline
+from runtime.doctor import run_check
 
 
 def main():
@@ -17,7 +18,10 @@ def main():
     # 1. run command
     run_parser = subparsers.add_parser("run", help="Execute an autonomous multi-agent task")
     run_parser.add_argument("task", type=str, help="The prompt/goal for the orchestrator to execute")
+    run_parser.add_argument("--max-usd", type=float, default=0.10, help="Hard spending limit for this run")
     run_parser.add_argument("--thread-id", type=str, default=None, help="Optional custom thread ID")
+
+    subparsers.add_parser("check", help="Test credentials, region and spending cap with one tiny call")
 
     # 2. ui command
     subparsers.add_parser("ui", help="Launch the Streamlit Review & Trace Explorer Dashboard")
@@ -30,7 +34,10 @@ def main():
     args = parser.parse_args()
 
     if args.command == "run":
-        run_orchestration_pipeline(args.task, thread_id=args.thread_id)
+        run_orchestration_pipeline(args.task, thread_id=args.thread_id, max_usd=args.max_usd)
+
+    elif args.command == "check":
+        sys.exit(run_check())
 
     elif args.command == "ui":
         print("Starting Streamlit Observability & HITL Dashboard...")

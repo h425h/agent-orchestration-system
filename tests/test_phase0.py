@@ -8,12 +8,13 @@ import agents.reviewer as reviewer_mod
 import agents.specialists as specialists_mod
 import agents.supervisor as supervisor_mod
 from agents.approval_queue import approval_queue
-from agents.bedrock_llm import BedrockLLM, LLMCall, usage_collector
+from agents.bedrock_llm import BedrockLLM
 from agents.escalation import ApprovalLevel, EscalationPolicy, EscalationReason
 from agents.graph import create_agent_graph, route_after_review
 from agents.state import ExecutionPlan
 from eval.cost_tracker import CostTracker, normalize_model_id
 from main import classify_run
+from runtime.context import LLMCall, RunContext, current, run_scope
 
 
 # ----------------------------------------------------------------- helpers
@@ -36,7 +37,7 @@ HAIKU = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 
 
 def _record_fake_usage():
-    usage_collector.record(LLMCall(HAIKU, 100, 20, 5.0))
+    current().record(LLMCall(HAIKU, 100, 20, 5.0))
 
 
 class ScriptedLLM:
@@ -285,8 +286,8 @@ def test_cost_uses_current_model_rates():
     t = CostTracker()
     haiku = t.record_usage("r", "supervisor", "us.anthropic.claude-haiku-4-5-20251001-v1:0", 1000, 1000, 10.0)
     sonnet = t.record_usage("r", "coder", "us.anthropic.claude-sonnet-4-6", 1000, 1000, 10.0)
-    assert haiku.cost_usd == pytest.approx(0.006)   # $1/$5 per MTok
-    assert sonnet.cost_usd == pytest.approx(0.018)  # $3/$15 per MTok
+    assert haiku.cost_usd == pytest.approx(0.0066)   # $1/$5 per MTok, plus 10% for the us. profile
+    assert sonnet.cost_usd == pytest.approx(0.0198)  # $3/$15 per MTok, plus 10%
     assert normalize_model_id("us.anthropic.claude-sonnet-4-6") == "anthropic.claude-sonnet-4-6"
 
 
@@ -298,8 +299,6 @@ def test_unknown_model_is_flagged_not_silently_priced():
 
 
 def test_invoke_records_measured_usage():
-    llm = BedrockLLM("us.anthropic.claude-haiku-4-5-20251001-v1:0")
-
     class FakeClient:
         def converse(self, **kwargs):
             return {
@@ -308,19 +307,18 @@ def test_invoke_records_measured_usage():
                 "stopReason": "end_turn",
             }
 
-    llm.client = FakeClient()
-    assert llm.invoke([{"role": "user", "content": "hi"}]) == "hello"
-    calls = usage_collector.drain()
-    assert len(calls) == 1
-    assert (calls[0].input_tokens, calls[0].output_tokens) == (123, 45)
-    assert calls[0].latency_ms >= 0
-    assert usage_collector.drain() == []
+    llm = BedrockLLM("us.anthropic.claude-haiku-4-5-20251001-v1:0", client=FakeClient())
+    with run_scope(RunContext("r")) as run:
+        assert llm.invoke([{"role": "user", "content": "hi"}]) == "hello"
+    (call,) = run.calls
+    assert (call.input_tokens, call.output_tokens) == (123, 45)
 
 
-def test_record_calls_attributes_to_agent():
+def test_record_run_attributes_to_agent_and_is_repeatable():
     t = CostTracker()
-    calls = [LLMCall("us.anthropic.claude-sonnet-4-6", 2000, 500, 800.0)]
-    t.record_calls("r", "coder", calls)
+    calls = [LLMCall("global.anthropic.claude-sonnet-4-6", 2000, 500, 800.0, role="coder")]
+    t.record_run("r", calls)
+    t.record_run("r", calls)
     summary = t.get_run_summary("r")
     assert summary["by_agent"]["coder"]["input_tokens"] == 2000
     assert summary["total_cost_usd"] == pytest.approx(0.006 + 0.0075)
