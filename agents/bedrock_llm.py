@@ -16,14 +16,14 @@ from typing import Any, Callable, Dict, List, Optional
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, ConnectionClosedError, ReadTimeoutError
-from dotenv import load_dotenv
 
 from eval.tracer import tracer
+from runtime import settings
 from runtime.context import LLMCall, current
 from runtime.pricing import cost_usd, normalize_model_id
 from runtime.spend import SpendLedger
 
-load_dotenv()
+settings.load()
 logger = logging.getLogger(__name__)
 
 # Haiku 5.5 is listed at a tenth of the Haiku 4.5 price. global. avoids the 10% regional premium.
