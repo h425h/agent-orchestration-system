@@ -3,10 +3,11 @@
 import os
 import re
 import time
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Iterable
 
 from ddgs import DDGS
 
+from tools.policy import Effects, PolicyBlocked, check
 from tools.sandbox import run_sandboxed
 
 
@@ -51,10 +52,16 @@ class ToolRegistry:
     def __init__(self):
         self._tools: Dict[str, Dict[str, Any]] = {}
 
-    def register(self, name: str, func: Callable, allowed_roles: list[str]):
-        self._tools[name] = {"func": func, "allowed_roles": allowed_roles}
+    def register(self, name: str, func: Callable, allowed_roles: list[str], effects: Effects):
+        """`effects` is required: a tool nobody has classified cannot be registered."""
+        self._tools[name] = {"func": func, "allowed_roles": allowed_roles, "effects": effects}
 
-    def execute(self, tool_name: str, specialist: str, **kwargs) -> Dict[str, Any]:
+    def execute(self, tool_name: str, specialist: str, labels: Iterable[str] = (), person_allowed: bool = False,
+                **kwargs) -> Dict[str, Any]:
+        """
+        Run a tool. `labels` says what the caller has read. The reply holds "output" or "error",
+        "blocked" when the policy stopped it, and "labels" to add to the caller's own.
+        """
         start = time.perf_counter()
 
         def finish(**fields) -> Dict[str, Any]:
@@ -66,12 +73,18 @@ class ToolRegistry:
         if specialist not in tool["allowed_roles"]:
             return finish(error=f"Security violation: '{specialist}' cannot access tool '{tool_name}'.")
         try:
+            if not person_allowed:
+                check(tool_name, tool["effects"], labels)
             output = tool["func"](**kwargs)
+        except PolicyBlocked as exc:
+            return finish(error=str(exc), blocked=True)
         except Exception as exc:
             return finish(error=redact(str(exc)))
-        return finish(output=redact(output) if isinstance(output, str) else output)
+        return finish(output=redact(output) if isinstance(output, str) else output,
+                      labels=sorted(tool["effects"].labels))
 
 
 registry = ToolRegistry()
-registry.register("run_python_code", run_python_code, allowed_roles=["coder"])
-registry.register("web_search", web_search, allowed_roles=["researcher"])
+registry.register("run_python_code", run_python_code, allowed_roles=["coder"], effects=Effects())
+registry.register("web_search", web_search, allowed_roles=["researcher"],
+                  effects=Effects(reads_untrusted=True, sends_out=True))

@@ -199,12 +199,12 @@ def test_a_budget_stop_keeps_finished_work(run, monkeypatch):
 
     original, attempts = specialists.SPECIALISTS["researcher"], []
 
-    def limited(task, subtask, inputs, feedback):
-        attempts.append(subtask["id"])
-        if subtask["id"] == "b" and attempts.count("b") == 1:
+    def limited(job):
+        attempts.append(job.subtask["id"])
+        if job.subtask["id"] == "b" and attempts.count("b") == 1:
             time.sleep(0.1)
             raise BudgetExceeded("limit")
-        return original(task, subtask, inputs, feedback)
+        return original(job)
 
     monkeypatch.setitem(specialists.SPECIALISTS, "researcher", limited)
     stopped = run(FakeLLM([plan(step("a"), step("b"))]))

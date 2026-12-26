@@ -21,6 +21,7 @@ class EscalationReason(str, Enum):
     SENSITIVE_OPERATION = "sensitive_operation"
     LOW_QUALITY_SCORE = "low_quality_score"
     REVIEWER_UNSURE = "reviewer_unsure"
+    BLOCKED_BY_POLICY = "blocked_by_policy"
     USER_REQUESTED = "user_requested"
 
 
@@ -41,7 +42,7 @@ class EscalationPolicy:
         "email", "post", "publish", "send", "credential", "api_key", "secret"
     }
 
-    NON_ACTING_SPECIALISTS = {"researcher", "writer"}
+    NON_ACTING_SPECIALISTS = {"researcher", "writer", "analyst"}
 
     CONFIDENCE_THRESHOLD = 0.70
     QUALITY_SCORE_THRESHOLD = 6.0

@@ -1,5 +1,6 @@
 import time
 import uuid
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from dotenv import load_dotenv
@@ -13,6 +14,7 @@ from eval.cost_tracker import cost_tracker
 from eval.tracer import tracer
 from memory.checkpointer import get_sqlite_checkpointer
 from memory.semantic_store import semantic_memory
+from rag.workspace import open_workspace
 from runtime.context import Budget, BudgetExceeded, RunContext, role_scope, run_scope
 from runtime.spend import LifetimeCapReached
 
@@ -21,9 +23,13 @@ load_dotenv()
 
 def run_orchestration_pipeline(task_prompt: str, thread_id: Optional[str] = None,
                                db_path: str = "orchestrator_state.db", max_usd: float = 0.10,
-                               require_human_approval: bool = False) -> dict:
+                               require_human_approval: bool = False, workspace: Optional[str] = None,
+                               mode: str = "auto") -> dict:
     """
     Run a task end to end under a hard spending limit, with checkpoints, traces and measured cost.
+
+    `workspace` is a folder of documents to answer from. `mode` is "auto" (one agent unless the work
+    splits into parallel parts), "team" (always follow the plan) or "solo" (one agent, no planner).
 
     Status is one of:
       completed          every planned subtask was reviewed and approved
@@ -32,11 +38,16 @@ def run_orchestration_pipeline(task_prompt: str, thread_id: Optional[str] = None
       budget_stopped     the next model call could have passed the limit; continue_run() carries on
       model_unavailable  Bedrock could not be reached; continue_run() carries on
     """
+    if mode == "solo" and not workspace:
+        raise ValueError("solo mode answers from documents, so it needs a workspace folder")
+    if workspace:
+        workspace = str(Path(workspace).expanduser().resolve())
+        open_workspace(workspace)  # fail now, before anything is spent, if the folder cannot be read
     thread_id = thread_id or f"run_{uuid.uuid4().hex[:8]}"
     print(f"{'=' * 70}\nRun {thread_id} (limit ${max_usd:.2f})\nTask: {task_prompt}\n{'=' * 70}")
 
     def start(app, config):
-        for event in app.stream(initial_state(task_prompt, require_human_approval), config=config):
+        for event in app.stream(initial_state(task_prompt, require_human_approval, workspace, mode), config=config):
             _show(event)
 
     return _drive(thread_id, db_path, max_usd, start)

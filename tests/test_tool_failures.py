@@ -18,7 +18,7 @@ def test_failed_search_is_reported_and_rejected_without_a_summary(monkeypatch):
     monkeypatch.setattr(specialists, "llm", llm)
     monkeypatch.setattr(reviewer, "llm", llm)
 
-    attempt = specialists.researcher("t", SUBTASK, [], None)
+    attempt = specialists.researcher(specialists.Job("t", SUBTASK))
     assert attempt["tool_error"] == "Search Error: rate limited"
     verdict = reviewer.review(SUBTASK, attempt)
     assert verdict["verdict"] == "rejected" and "rate limited" in verdict["feedback"]
@@ -32,6 +32,6 @@ def test_empty_search_is_a_failure(monkeypatch):
 
 def test_code_that_crashes_is_rejected(monkeypatch):
     monkeypatch.setattr(specialists, "llm_sonnet", type("L", (), {"invoke": lambda *a, **k: "```python\n1/0\n```"})())
-    attempt = specialists.coder("t", SUBTASK, [], None)
+    attempt = specialists.coder(specialists.Job("t", SUBTASK))
     assert "ZeroDivisionError" in attempt["tool_error"]
     assert reviewer.review(SUBTASK, attempt)["verdict"] == "rejected"

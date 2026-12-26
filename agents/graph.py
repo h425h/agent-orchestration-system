@@ -22,7 +22,7 @@ from langgraph.types import Command, Send, interrupt
 from agents.approval_queue import ReviewDecision, approval_queue
 from agents.escalation import ApprovalLevel, EscalationPolicy, EscalationReason
 from agents.reviewer import review
-from agents.specialists import SPECIALISTS
+from agents.specialists import SPECIALISTS, Job
 from agents.state import AgentState, ExecutionPlan, approved, subtask_by_id
 from agents.supervisor import supervisor_planner
 from eval.tracer import tracer
@@ -84,6 +84,8 @@ def next_steps(state: AgentState) -> Union[str, List[Send]]:
                 "task": state["task"], "subtask": subtask,
                 "inputs": [done[dep] for dep in subtask["dependencies"]],
                 "feedback": result["feedback"] if result else None,
+                "workspace": state.get("workspace"),
+                "allowed_query": result.get("allowed_query") if result else None,
             }))
     return ready or "finish"
 
@@ -93,23 +95,30 @@ def worker(job: Dict[str, Any]) -> dict:
     Do one subtask: attempt, review, and try again with the reviewer's feedback. A worker sees only
     the results it depends on, so parallel subtasks cannot pollute each other's context.
     """
-    subtask, feedback, attempt = job["subtask"], job["feedback"], {}
+    subtask, current_job, attempt = job["subtask"], Job(**job), {}
     for number in range(1, MAX_ATTEMPTS + 1):
         with role_scope(subtask["specialist"]):
-            attempt = SPECIALISTS[subtask["specialist"]](job["task"], subtask, job["inputs"], feedback)
+            attempt = SPECIALISTS[subtask["specialist"]](current_job)
+        if attempt.get("blocked"):
+            # Trying again cannot help. Only a person can allow this call.
+            attempt = {**_described(subtask), **attempt, "attempts": number, "score": 0.0}
+            return _result(attempt, "needs_human", EscalationReason.BLOCKED_BY_POLICY)
         with role_scope("reviewer"):
             verdict = review(subtask, attempt)
         attempt = {
-            "id": subtask["id"], "specialist": subtask["specialist"], "description": subtask["description"],
-            **attempt, "attempts": number, "score": verdict["score"], "feedback": verdict["feedback"],
+            **_described(subtask), **attempt, "attempts": number, "score": verdict["score"], "feedback": verdict["feedback"],
         }
         if verdict["verdict"] == "approved":
             good_enough = verdict["score"] >= EscalationPolicy.QUALITY_SCORE_THRESHOLD
             return _result(attempt, "approved" if good_enough else "needs_human", EscalationReason.LOW_QUALITY_SCORE)
         if verdict["verdict"] == "escalate":
             return _result(attempt, "needs_human", EscalationReason.REVIEWER_UNSURE)
-        feedback = verdict["feedback"]
+        current_job.feedback = verdict["feedback"]
     return _result(attempt, "needs_human", EscalationReason.REPEATED_SUBTASK_FAILURE)
+
+
+def _described(subtask: dict) -> dict:
+    return {key: subtask[key] for key in ("id", "specialist", "description")}
 
 
 def _result(attempt: dict, status: str, reason: EscalationReason) -> dict:
@@ -153,6 +162,10 @@ def _apply(result: dict, decision: ReviewDecision, answer: dict) -> dict:
     text = answer.get("modified_output")
     if decision in (ReviewDecision.MODIFIED, ReviewDecision.TAKEN_OVER) and text:
         return {**result, "status": "approved", "result": text, "specialist": "human", "feedback": "Written by a person."}
+    if result.get("blocked"):
+        # Approve exactly the call that was shown, not whatever the agent asks for next.
+        return {**result, "status": "redo", "feedback": None, "allowed_query": result["blocked"], "blocked": None,
+                "round": result.get("round", 0) + 1}
     return {**result, "status": "approved", "approved_by": "human"}
 
 

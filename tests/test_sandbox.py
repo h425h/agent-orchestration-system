@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from tools.policy import Effects
 from tools.registry import registry
 from tools.sandbox import _RUNNER, ALLOWED_MODULES, BLOCKED_NAMES, MAX_OUTPUT_BYTES, run_sandboxed
 
@@ -103,5 +104,6 @@ def test_error_names_the_line():
 
 def test_secret_values_are_removed_from_tool_output(monkeypatch):
     monkeypatch.setenv("MY_API_KEY", "abcdefgh12345")
-    registry.register("leaky", lambda: f"key={os.environ['MY_API_KEY']}", allowed_roles=["coder"])
+    registry.register("leaky", lambda: f"key={os.environ['MY_API_KEY']}", allowed_roles=["coder"],
+                      effects=Effects())
     assert registry.execute("leaky", "coder")["output"] == "key=[MY_API_KEY removed]"
