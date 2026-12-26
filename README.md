@@ -73,7 +73,7 @@ Each worker runs a specialist, then a review, and retries with the feedback up t
 
 ## What has been measured
 
-These run offline, cost nothing, and can be reproduced with the commands above.
+Everything here except the live tau-bench pilot runs offline, costs nothing, and can be reproduced.
 
 **Finding the evidence.** Share of questions where one search returns everything needed, at equal context size. Settings were chosen on separate questions. The test questions were used once.
 
