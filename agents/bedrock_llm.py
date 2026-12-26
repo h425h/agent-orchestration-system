@@ -11,7 +11,7 @@ import sqlite3
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import boto3
 from botocore.config import Config
@@ -88,6 +88,14 @@ def _estimate_input_tokens(request: Dict[str, Any]) -> int:
     return len(json.dumps(request, ensure_ascii=False).encode()) // 2 + 500
 
 
+def _bedrock_client() -> Any:
+    return boto3.client(
+        "bedrock-runtime",
+        region_name=os.getenv("AWS_REGION", "us-east-1"),
+        config=Config(retries={"max_attempts": 5, "mode": "adaptive"}, read_timeout=120),
+    )
+
+
 class BedrockLLM:
     def __init__(self, model_id: str, client: Any = None):
         self.model_id = model_id
@@ -100,11 +108,7 @@ class BedrockLLM:
         # Created on first use, so importing the project needs neither keys nor a network.
         # boto3 reads AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY or AWS_BEARER_TOKEN_BEDROCK itself.
         if self._client is None:
-            self._client = boto3.client(
-                "bedrock-runtime",
-                region_name=os.getenv("AWS_REGION", "us-east-1"),
-                config=Config(retries={"max_attempts": 5, "mode": "adaptive"}, read_timeout=120),
-            )
+            self._client = _bedrock_client()
         return self._client
 
     def invoke(self, messages: list, system_prompt: str = None, max_tokens: int = 2048) -> str:
@@ -150,37 +154,69 @@ class BedrockLLM:
                                0.0, hit.get("stopReason", ""), cost_usd=0.0, cached=True))
             return hit
 
-        worst_case = cost_usd(self.model_id, _estimate_input_tokens(request), max_tokens)
-        if worst_case is None:
-            raise ValueError(f"no price for {self.model_id}; add it to runtime/pricing.py so spending can be capped")
-        run.budget.reserve(worst_case)
-        ledger = None if self._injected else project_ledger()
-        row, actual = None, 0.0
-        try:
-            if ledger:
-                row = ledger.reserve(run.run_id, self.model_id, worst_case)
-            start = time.perf_counter()
-            try:
-                response = self.client.converse(**request)
-            except (ClientError, BotoCoreError) as exc:
-                if isinstance(exc, (ReadTimeoutError, ConnectionClosedError)):
-                    actual = worst_case  # AWS may have done the work and billed it
-                raise ModelUnavailable(_explain(exc)) from exc
+        def send() -> tuple:
+            response = self.client.converse(**request)
             usage = response.get("usage") or {}
-            tokens_in, tokens_out = int(usage.get("inputTokens", 0)), int(usage.get("outputTokens", 0))
-            actual = cost_usd(self.model_id, tokens_in, tokens_out) or 0.0
-            stop_reason = response.get("stopReason", "")
-            if stop_reason == "max_tokens":
-                logger.warning("Response from %s truncated at max_tokens=%s", self.model_id, max_tokens)
-            run.record(LLMCall(self.model_id, tokens_in, tokens_out,
-                               round((time.perf_counter() - start) * 1000, 1), stop_reason, cost_usd=actual))
-        finally:
-            run.budget.settle(worst_case, actual)
-            if row is not None:
-                ledger.settle(row, actual)
+            return response, int(usage.get("inputTokens", 0)), int(usage.get("outputTokens", 0))
+
+        response = _metered(self.model_id, _estimate_input_tokens(request), max_tokens, send,
+                            billed=not self._injected)
+        if response.get("stopReason") == "max_tokens":
+            logger.warning("Response from %s truncated at max_tokens=%s", self.model_id, max_tokens)
         if self._cache:
             self._cache.put(key, response)
         return response
+
+
+def _metered(model_id: str, input_tokens: int, output_tokens: int, send: Callable[[], tuple], billed: bool) -> Any:
+    """
+    Reserve the worst case, send, then settle the real cost. `send` returns (response, tokens in,
+    tokens out). Every Bedrock request in the project goes through here.
+    """
+    run = current()
+    worst_case = cost_usd(model_id, input_tokens, output_tokens)
+    if worst_case is None:
+        raise ValueError(f"no price for {model_id}; add it to runtime/pricing.py so spending can be capped")
+    run.budget.reserve(worst_case)
+    ledger = project_ledger() if billed else None
+    row, actual = None, 0.0
+    try:
+        if ledger:
+            row = ledger.reserve(run.run_id, model_id, worst_case)
+        start = time.perf_counter()
+        try:
+            response, tokens_in, tokens_out = send()
+        except (ClientError, BotoCoreError) as exc:
+            if isinstance(exc, (ReadTimeoutError, ConnectionClosedError)):
+                actual = worst_case  # AWS may have done the work and billed it
+            raise ModelUnavailable(_explain(exc)) from exc
+        actual = cost_usd(model_id, tokens_in, tokens_out) or 0.0
+        stop_reason = response.get("stopReason", "") if isinstance(response, dict) else ""
+        run.record(LLMCall(model_id, tokens_in, tokens_out, round((time.perf_counter() - start) * 1000, 1),
+                           stop_reason, cost_usd=actual))
+        return response
+    finally:
+        run.budget.settle(worst_case, actual)
+        if row is not None:
+            ledger.settle(row, actual)
+
+
+class TitanEmbeddings:
+    """Amazon Titan Text Embeddings V2 under the same spending limits as the chat models."""
+    model_id = "amazon.titan-embed-text-v2:0"
+
+    def __init__(self, client: Any = None, dimensions: int = 512):
+        self._client, self._injected, self._dimensions = client, client is not None, dimensions
+
+    def embed(self, text: str) -> List[float]:
+        self._client = self._client or _bedrock_client()
+        body = {"inputText": text[:40_000], "dimensions": self._dimensions, "normalize": True}
+
+        def send() -> tuple:
+            answer = json.loads(self._client.invoke_model(modelId=self.model_id, body=json.dumps(body))["body"].read())
+            return answer, int(answer.get("inputTextTokenCount", 0)), 0
+
+        return _metered(self.model_id, len(text) // 2 + 10, 0, send, billed=not self._injected)["embedding"]
 
 
 def _explain(exc: Exception) -> str:

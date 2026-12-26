@@ -8,6 +8,12 @@ chromadb>=1.5
 ddgs>=9.0
 streamlit>=1.50
 
+# Retrieval. wordllama ships its 16 MB model inside the package, so search works offline.
+# It does not support tokenizers 1.x yet.
+wordllama>=0.4,<0.5
+tokenizers>=0.20,<1
+numpy>=1.26
+
 # Tests and linting
 pytest>=8.0
 ruff>=0.12
