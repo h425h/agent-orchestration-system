@@ -20,7 +20,7 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectionClosedErro
 
 from eval.tracer import tracer
 from runtime import settings
-from runtime.context import LLMCall, current
+from runtime.context import LLMCall, Paused, current
 from runtime.pricing import cost_usd, normalize_model_id
 from runtime.spend import SpendLedger
 
@@ -67,13 +67,13 @@ class ReplyCache:
     """Optional exact-match cache (LLM_CACHE=path). Lets an interrupted eval resume for free."""
 
     def __init__(self, path: str):
-        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=30)
         self._db.execute("CREATE TABLE IF NOT EXISTS replies (key TEXT PRIMARY KEY, response TEXT)")
         self._lock = threading.Lock()
 
     @staticmethod
-    def key(request: Dict[str, Any]) -> str:
-        return hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+    def key(request: Dict[str, Any], resume_key: str = "") -> str:
+        return hashlib.sha256((resume_key + json.dumps(request, sort_keys=True)).encode()).hexdigest()
 
     def get(self, key: str) -> Optional[Dict[str, Any]]:
         with self._lock:
@@ -100,8 +100,10 @@ def _bedrock_client() -> Any:
 
 
 class BedrockLLM:
-    def __init__(self, model_id: str, client: Any = None):
+    def __init__(self, model_id: str, client: Any = None, pause_at: float = float("inf")):
+        """After `pause_at` (a time.time() value) no new request is sent; `Paused` is raised instead."""
         self.model_id = model_id
+        self.pause_at = pause_at
         self._client = client
         self._injected = client is not None  # a test double: nothing is billed
         self._cache = ReplyCache(os.environ["LLM_CACHE"]) if os.getenv("LLM_CACHE") else None
@@ -156,18 +158,21 @@ class BedrockLLM:
 
     def _send(self, request: Dict[str, Any], max_tokens: int) -> Dict[str, Any]:
         run = current()
-        key = ReplyCache.key(request) if self._cache else ""
+        key = ReplyCache.key(request, run.resume_key) if self._cache else ""
         if self._cache and (hit := self._cache.get(key)):
-            usage = hit.get("usage", {})
-            run.record(LLMCall(self.model_id, usage.get("inputTokens", 0), usage.get("outputTokens", 0),
-                               0.0, hit.get("stopReason", ""), cost_usd=0.0, cached=True))
+            used = _usage(hit)
+            first_cost = cost_usd(self.model_id, used.input_tokens, used.output_tokens, used.cache_read, used.cache_write) or 0.0
+            if run.resume_key:  # a resumed run has already used this much of its own budget
+                run.budget.settle(0.0, first_cost)
+            run.record(LLMCall(self.model_id, used.input_tokens + used.cache_read + used.cache_write, used.output_tokens,
+                               0.0, hit.get("stopReason", ""), cost_usd=0.0, cached=True, replayed_usd=first_cost))
             return hit
+        if time.time() > self.pause_at:
+            raise Paused("time limit reached before the next model call")
 
         def send() -> tuple:
             response = self.client.converse(**request)
-            usage = response.get("usage") or {}
-            return response, Usage(int(usage.get("inputTokens", 0)), int(usage.get("outputTokens", 0)),
-                                   int(usage.get("cacheReadInputTokens", 0)), int(usage.get("cacheWriteInputTokens", 0)))
+            return response, _usage(response)
 
         response = _metered(self.model_id, _estimate_input_tokens(request), max_tokens, send,
                             billed=not self._injected)
@@ -197,6 +202,12 @@ class Usage:
     output_tokens: int = 0
     cache_read: int = 0
     cache_write: int = 0
+
+
+def _usage(response: Dict[str, Any]) -> Usage:
+    usage = response.get("usage") or {}
+    return Usage(int(usage.get("inputTokens", 0)), int(usage.get("outputTokens", 0)),
+                 int(usage.get("cacheReadInputTokens", 0)), int(usage.get("cacheWriteInputTokens", 0)))
 
 
 def _metered(model_id: str, input_tokens: int, output_tokens: int, send: Callable[[], tuple], billed: bool) -> Any:

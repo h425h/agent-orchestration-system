@@ -15,6 +15,10 @@ class BudgetExceeded(RuntimeError):
     """Raised before a call that could take the run past its limit. The call is not made."""
 
 
+class Paused(RuntimeError):
+    """Time is up. Nothing was sent; with a reply cache, the same run can be started again and continues here."""
+
+
 @dataclass(frozen=True)
 class LLMCall:
     """Measured usage of one model call. `input_tokens` counts the whole prompt, cached or not."""
@@ -26,6 +30,7 @@ class LLMCall:
     role: str = "unassigned"
     cost_usd: Optional[float] = None  # None: the model has no listed price
     cached: bool = False              # answered from our own reply cache, so nothing was sent
+    replayed_usd: float = 0.0         # what a cached answer cost when it was first given
     prompt_cache_read: int = 0        # part of input_tokens that Bedrock re-read at a tenth of the price
 
 
@@ -66,8 +71,10 @@ class Budget:
 
 
 class RunContext:
-    def __init__(self, run_id: str, budget: Optional[Budget] = None):
+    def __init__(self, run_id: str, budget: Optional[Budget] = None, resume_key: str = ""):
+        """`resume_key` separates cached replies, so a second attempt at a task is a new attempt."""
         self.run_id = run_id
+        self.resume_key = resume_key
         self.budget = budget or Budget()
         self._calls: List[LLMCall] = []
         self._lock = threading.Lock()

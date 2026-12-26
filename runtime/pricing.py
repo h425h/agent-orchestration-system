@@ -32,6 +32,7 @@ PRICES = {
     "anthropic.claude-sonnet-5-5": Price(2.00, 10.00, geo_premium=1.1),
     "anthropic.claude-haiku-4-5-20251001-v1:0": Price(1.00, 5.00, geo_premium=1.1),
     "anthropic.claude-sonnet-4-6": Price(3.00, 15.00, geo_premium=1.1),
+    "anthropic.claude-opus-4-6-v1": Price(5.00, 25.00, geo_premium=1.1),
     "amazon.titan-embed-text-v2:0": Price(0.02, 0.0),
     # Kept so that old recorded runs still price correctly.
     "anthropic.claude-3-5-haiku-20241022-v1:0": Price(0.80, 4.00),
