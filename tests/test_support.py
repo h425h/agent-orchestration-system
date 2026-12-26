@@ -5,9 +5,10 @@ import pytest
 
 from agents.bedrock_llm import Reply
 from rag.chunking import Document
-from support.agent import READ, SEARCH, Conversation, SupportAgent, greet, readable
-from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, customer_gave, question
+from support.agent import COMPARE, READ, SEARCH, Conversation, SupportAgent, greet, readable
+from support.guards import CALL, UNLOCK, VERIFY, CaseFile, changes_records, check, customer_gave, question
 from support.knowledge import Knowledge
+from support.specialists import Comparer, Reviewer
 
 RECORD = {"name": "Ada Obi", "user_id": "u77", "address": "12 Rose Street, Perth", "email": "ada@example.com",
           "phone_number": "404-555-0672", "date_of_birth": "02/14/1988"}
@@ -139,13 +140,18 @@ def test_search_can_stay_inside_one_topic():
     assert [d.doc_id for d in Knowledge(DOCS).search("account balance nine", topic="branches")] == ["hours"]
 
 
-def test_actions_are_questioned_once_and_lookups_never():
-    close, look = ({"name": CALL, "input": {"agent_tool_name": t}} for t in ("close_account_1111", "get_cards_3333"))
-    for call, words in (({"name": "transfer_to_human_agents", "input": {}}, "last resort"), (close, "Final check before close_account_1111")):
-        file = case()
-        assert words in question(call, file)
-        assert question(call, file) is None
-    assert question(look, case()) is None
+def test_handing_over_is_questioned_once():
+    hand_over, file = {"name": "transfer_to_human_agents", "input": {}}, case()
+    assert "last resort" in question(hand_over, file)
+    assert question(hand_over, file) is None
+
+
+@pytest.mark.parametrize("name,given,changes", [
+    (CALL, {"agent_tool_name": "close_account_1111"}, True), (CALL, {"agent_tool_name": "get_cards_3333"}, False),
+    (CALL, {"agent_tool_name": "human_transfer_2222"}, False), ("change_user_email", {}, True), (VERIFY, {}, False),
+])
+def test_only_actions_that_change_records_are_reviewed(name, given, changes):
+    assert changes_records({"name": name, "input": given}) is changes
 
 
 def test_the_first_answer_comes_after_a_search():
@@ -172,3 +178,53 @@ def test_search_returns_whole_documents():
     rules = "\n\n".join(f"## Rule {i}\n" + "filler words " * 40 for i in range(5)) + "\n\n## Fee\nThe zebra fee is $5."
     (found, *_) = Knowledge([Document("a", "Fees", rules), *DOCS]).search("zebra fee")
     assert found.text == rules
+
+
+CLOSE = (CALL, {"agent_tool_name": "close_account_1111", "arguments": "{}"})
+
+
+def reviewed_agent(verdict, *replies):
+    model, reviewer = Script([(SEARCH, {"query": "close account"})], *replies), Script(*verdict)
+    knowledge = Knowledge(DOCS)
+    agent = SupportAgent(model, [{"toolSpec": {"name": CALL}}], "", knowledge, reviewer=Reviewer(reviewer, knowledge))
+    talk = Conversation()
+    talk.case.verified = True
+    return agent, talk, model, reviewer
+
+
+def test_the_reviewer_sees_evidence_but_not_the_agents_reasoning():
+    objection = 'Step missing. {"approve": false, "problem": "The balance was never checked."}'
+    agent, talk, model, reviewer = reviewed_agent([objection], [CLOSE], [CLOSE])
+    turn = agent.hear(talk, "Close my account")
+    assert [c["name"] for c in turn.calls] == [CALL]                    # repeated on purpose, so it goes through
+    assert "The balance was never checked." in json.dumps(model.prompts[-1])
+    assert talk.objections == [{"tool": "close_account_1111", "problem": "The balance was never checked."}]
+    (seen,) = reviewer.prompts                                          # the same call is reviewed once
+    assert "Check the balance is zero" in json.dumps(seen) and "Close my account" in json.dumps(seen)
+    assert SEARCH not in json.dumps(seen)
+
+
+@pytest.mark.parametrize("answer", ['Fine. {"approve": true}', "no json at all", '{"approve": broken}'])
+def test_an_approval_or_an_unreadable_review_does_not_stop_the_agent(answer):
+    agent, talk, _, _ = reviewed_agent([answer], [CLOSE])
+    assert agent.hear(talk, "Close my account").calls and not talk.objections
+
+
+def test_the_comparer_reads_the_whole_family_and_the_general_rules():
+    cards = [Document(f"c{i}", f"Card {i}", f"Pays {i}%", {"topic": f"cards {i}", "family": "cards"}) for i in range(20)]
+    rule = Document("g", "Promotion", "Card 3 wins today", {"topic": "bank (general)", "family": ""})
+    knowledge = Knowledge([*cards, rule, *DOCS])
+
+    class Seen(Script):
+        def converse(self, turns, system_prompt="", **options):
+            self.system = system_prompt
+            return super().converse(turns, **options)
+
+    specialist = Seen("Card 3.")
+    model = Script([(COMPARE, {"families": "cards", "question": "best?"})], "Take card 3.")
+    talk = Conversation()
+    agent = SupportAgent(model, [], "", knowledge, comparer=Comparer(specialist, knowledge))
+    assert agent.hear(talk, "Which card is best?").text == "Take card 3."
+    assert all(d.text in specialist.system for d in [*cards, rule]) and "Branches open" not in specialist.system
+    assert "Families: cards." in json.dumps(agent.tools)
+    assert "Unknown product family" in Comparer(specialist, knowledge).compare(["boats"], "?")

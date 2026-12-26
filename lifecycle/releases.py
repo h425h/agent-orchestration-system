@@ -14,9 +14,10 @@ from typing import Iterable, List, Optional
 from rag.chunking import Document
 from support.agent import INSTRUCTIONS, SupportAgent
 from support.knowledge import Knowledge
+from support.specialists import Comparer, Reviewer
 
 ROOT = Path(__file__).resolve().parent.parent
-CODE = ("support/agent.py", "support/guards.py", "support/knowledge.py", "rag/index.py", "rag/chunking.py", "rag/tokens.py")
+CODE = ("support/agent.py", "support/guards.py", "support/knowledge.py", "support/specialists.py", "rag/index.py", "rag/chunking.py", "rag/tokens.py")
 
 
 class ReleaseError(RuntimeError):
@@ -104,4 +105,6 @@ def build(release: Release, model, tools: list, policy: str, documents: List[Doc
         raise ReleaseError("the policy documents have changed since this release; test and release again")
     if model.model_id != release.model_id:
         raise ReleaseError(f"this release uses {release.model_id}, not {model.model_id}")
-    return SupportAgent(model, tools, policy, Knowledge(documents), release.guards, release.instructions)
+    knowledge = Knowledge(documents)
+    return SupportAgent(model, tools, policy, knowledge, release.guards, release.instructions,
+                        Comparer(model, knowledge), Reviewer(model, knowledge))

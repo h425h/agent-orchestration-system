@@ -60,13 +60,6 @@ HAND_OVER_QUESTION = (
     "Handing over is the last resort. List everything the customer asked for. For each item, have you searched for a procedure "
     "you can carry out yourself? If not, search now and do it. Repeat the transfer if a document tells you to, or if no "
     "document covers the request and the customer wants a person. Do not guess an answer instead.")
-FINAL_CHECK = """Final check before {tool}. Go through these points, then either fix what is missing or repeat the same call.
-1. Reread the procedure for this action. For every requirement and every step before it, which tool result proves it? What the
-   customer says about their own account is not proof: look it up. Do the missing lookups now.
-2. Check each argument against the documents and tool results: exact names and option values, ids, dates. Work out amounts again.
-3. Does a rule, a deadline or a promotion that is active today change the right choice?
-4. Would this action block something else the customer asked for? Then do that first.
-5. Did the customer agree to exactly this?"""
 
 
 @dataclass
@@ -76,7 +69,7 @@ class CaseFile:
     read: str = ""                    # policy documents shown to the agent
     records: str = ""                 # results returned by the bank's tools
     verified: bool = False
-    questioned: Set[str] = field(default_factory=set)  # tools the agent was already asked to think twice about
+    questioned: Set[str] = field(default_factory=set)  # actions the agent was already asked to think twice about
     unlocked: Set[str] = field(default_factory=set)
     blocked: List[Dict[str, str]] = field(default_factory=list)
 
@@ -136,20 +129,20 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     return None
 
 
+def tool_of(call: Dict[str, Any]) -> str:
+    given = call.get("input") or {}
+    return str(given.get("agent_tool_name") or given.get("discoverable_tool_name") or call["name"])
+
+
+def changes_records(call: Dict[str, Any]) -> bool:
+    """Lookups and transfers can be repeated or ignored. These cannot."""
+    name, tool = call["name"], tool_of(call)
+    return name in (GIVE, "change_user_email") or (name == CALL and not tool.startswith("get_") and "transfer" not in tool)
+
+
 def question(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
-    """
-    Something to think about once before this call. Unlike `check`, it does not judge the call: the same
-    call goes through the second time.
-    """
-    name, given = call["name"], call.get("input") or {}
-    tool = str(given.get("agent_tool_name") or given.get("discoverable_tool_name") or name)
-    if name == HAND_OVER:
-        text = HAND_OVER_QUESTION
-    elif name in (GIVE, "change_user_email") or (name == CALL and not tool.startswith("get_") and "transfer" not in tool):
-        text = FINAL_CHECK.format(tool=tool)
-    else:
+    """Something to think about once before handing over. The same call goes through the second time."""
+    if call["name"] != HAND_OVER or HAND_OVER in case.questioned:
         return None
-    if tool in case.questioned:
-        return None
-    case.questioned.add(tool)
-    return text
+    case.questioned.add(HAND_OVER)
+    return HAND_OVER_QUESTION

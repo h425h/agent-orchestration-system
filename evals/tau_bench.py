@@ -30,10 +30,13 @@ from runtime.context import Budget, BudgetExceeded, Paused, RunContext, role_sco
 from runtime.spend import LifetimeCapReached
 from support.agent import Conversation, SupportAgent, greet, readable
 from support.knowledge import Knowledge
+from support.specialists import Comparer, Reviewer
 
 DOMAIN = "banking_knowledge"
 PROVIDER = "metered"
-AGENTS = ("stock", "ours", "ours-no-guards", "ours-stock-search")
+FAMILIES = ("business checking accounts", "business credit cards", "business savings accounts", "buy now pay later",
+            "checking accounts", "credit cards", "savings accounts")
+AGENTS = ("stock", "ours", "ours-no-specialists", "ours-no-guards")
 MAX_USD = 3.00  # per conversation; running out counts as a failed task
 
 
@@ -108,7 +111,7 @@ def bank_documents() -> List[Document]:
         # "doc_credit_cards_gold_rewards_card_001" -> "credit cards gold rewards card"
         topic = re.sub(r"^doc_|_\d+$", "", d.id).replace("_", " ")
         names_a_tool = re.search(r"\b[a-z]+(?:_[a-z]+)+_\d{4}\b", d.content)
-        documents.append(Document(d.id, d.title, d.content, {"topic": topic, "kind": "procedure" if names_a_tool or "Internal" in d.title else "guide"}))
+        documents.append(Document(d.id, d.title, d.content, {"topic": topic, "family": next((f for f in FAMILIES if topic.startswith(f)), ""), "kind": "procedure" if names_a_tool or "Internal" in d.title else "guide"}))
     return documents
 
 
@@ -130,10 +133,11 @@ def register_agents(model: BedrockLLM) -> None:
     knowledge = Knowledge(bank_documents())
 
     class Bridge(HalfDuplexAgent[Conversation]):
-        def __init__(self, tools, domain_policy, own_search: bool, guards: bool):
+        def __init__(self, tools, domain_policy, specialists: bool, guards: bool):
             super().__init__(tools=tools, domain_policy=domain_policy)
             self._agent = SupportAgent(model, to_specs([t.openai_schema for t in tools]), domain_policy,
-                                       knowledge if own_search else None, guards)
+                                       knowledge, guards, comparer=Comparer(model, knowledge) if specialists else None,
+                                       reviewer=Reviewer(model, knowledge) if specialists else None)
 
         def get_init_state(self, message_history=None) -> Conversation:
             talk = Conversation()
@@ -152,9 +156,9 @@ def register_agents(model: BedrockLLM) -> None:
             calls = [ToolCall(id=c["toolUseId"], name=c["name"], arguments=c.get("input") or {}) for c in turn.calls]
             return AssistantMessage(role="assistant", content=turn.text or None, tool_calls=calls or None), state
 
-    for name, own_search, guards in (("ours", True, True), ("ours-no-guards", True, False), ("ours-stock-search", False, True)):
-        def build(tools, domain_policy, own_search=own_search, guards=guards, **kwargs):
-            return Bridge(tools, domain_policy, own_search, guards)
+    for name, specialists, guards in (("ours", True, True), ("ours-no-specialists", False, True), ("ours-no-guards", True, False)):
+        def build(tools, domain_policy, specialists=specialists, guards=guards, **kwargs):
+            return Bridge(tools, domain_policy, specialists, guards)
         registry._agent_factories.pop(name, None)  # registering twice is an error there; here the last model wins
         registry.register_agent_factory(build, name)
 
@@ -164,7 +168,7 @@ def register_agents(model: BedrockLLM) -> None:
 def fingerprint(agent: str, model_id: str, customer_id: str = "", thinking: bool = False) -> str:
     """Changes whenever anything that shapes the agent's behaviour changes, so old results are not reused."""
     root = Path(__file__).resolve().parent.parent
-    files = [] if agent == "stock" else [root / "support/agent.py", root / "support/guards.py", root / "support/knowledge.py",
+    files = [] if agent == "stock" else [root / "support/agent.py", root / "support/guards.py", root / "support/knowledge.py", root / "support/specialists.py",
                                          root / "rag/index.py", root / "rag/chunking.py", root / "rag/tokens.py"]
     digest = hashlib.sha256(f"{agent}|{model_id}|{customer_id or model_id}{'|thinking' if thinking else ''}".encode())
     for path in files:
@@ -207,6 +211,7 @@ def run_one(agent: str, task, trial: int, model: BedrockLLM, max_usd: float = MA
     talk = _here.talk
     if talk:
         row["searches"], row["blocked"], row["transcript"] = talk.searches, talk.case.blocked, readable(talk)
+        row["objections"] = talk.objections
     row["usd"] = {role: round(sum((c.cost_usd or 0) + c.replayed_usd for c in run.calls if c.role == role), 5) for role in {c.role for c in run.calls}}
     row["calls"], row["seconds"] = len(run.calls), round(time.time() - started, 1)
     return row
@@ -250,8 +255,8 @@ def summary(rows: List[Dict[str, Any]]) -> str:
             by_task.setdefault(r["task"], []).append(r["reward"] >= 1)
         repeated = [v for v in by_task.values() if len(v) > 1]
         every = f"{sum(map(all, repeated))}/{len(repeated)}" if repeated else "one trial"
-        # Only the agent's own calls: the simulated customer is a cost of testing, not of serving.
-        spent = sum(r["usd"].get("agent", 0) for r in mine)
+        # Not the simulated customer: that is a cost of testing, not of serving.
+        spent = sum(usd for r in mine for role, usd in r["usd"].items() if role != "customer")
         low, high = wilson(solved, len(mine))
         per_solved = f"${spent / solved:.3f}" if solved else "none solved"
         lines.append(f"| {agent} | {solved}/{len(mine)} | {low:.0%} to {high:.0%} | {every} | ${spent / len(mine):.3f} | {per_solved} |")
