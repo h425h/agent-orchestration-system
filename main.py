@@ -3,8 +3,6 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-from dotenv import load_dotenv
-
 from agents.approval_queue import ReviewDecision, approval_queue
 from agents.bedrock_llm import ModelUnavailable
 from agents.graph import create_agent_graph
@@ -18,8 +16,7 @@ from rag.workspace import open_workspace
 from runtime.context import Budget, BudgetExceeded, RunContext, run_scope
 from runtime.spend import LifetimeCapReached
 
-load_dotenv()
-configure_export()
+configure_export()  # after the imports above, which load .env
 
 
 def run_orchestration_pipeline(task_prompt: str, thread_id: Optional[str] = None,

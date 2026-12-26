@@ -4,24 +4,25 @@ import subprocess
 
 from agents.bedrock_llm import MODEL_FAST, BedrockLLM, ModelUnavailable, project_ledger
 from runtime.context import Budget, RunContext, run_scope
+from runtime.settings import ENV_FILE, source_of
 
 
 def credential_status() -> str:
     """Says which credential is set. Never returns any part of a value."""
     if os.getenv("AWS_BEARER_TOKEN_BEDROCK", "").strip():
-        return "Bedrock API key"
+        return f"Bedrock API key, from {source_of('AWS_BEARER_TOKEN_BEDROCK')}"
     key, secret = os.getenv("AWS_ACCESS_KEY_ID", "").strip(), os.getenv("AWS_SECRET_ACCESS_KEY", "").strip()
     if key and secret:
         if key.startswith("ASIA") and not os.getenv("AWS_SESSION_TOKEN"):
             return ""  # temporary keys are useless without their session token
-        return "access key pair"
+        return f"access key pair, from {source_of('AWS_ACCESS_KEY_ID')}"
     return ""
 
 
 def env_file_is_ignored() -> bool | None:
     """True or False inside a git checkout, None when the folder is not one (a zip download)."""
     try:
-        done = subprocess.run(["git", "check-ignore", "-q", ".env"], capture_output=True)
+        done = subprocess.run(["git", "check-ignore", "-q", ".env"], capture_output=True, cwd=ENV_FILE.parent)
     except FileNotFoundError:
         return None
     return {0: True, 1: False}.get(done.returncode)

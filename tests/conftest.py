@@ -5,6 +5,7 @@ singletons (Bedrock clients, ChromaDB store) are created in an offline-safe, iso
 import os
 import tempfile
 
+os.environ["ORCHESTRATOR_IGNORE_ENV_FILE"] = "1"
 os.environ["AWS_REGION"] = "us-east-1"
 # Overwrite, not setdefault: a developer's real keys must never reach the test suite.
 os.environ["AWS_ACCESS_KEY_ID"] = "test"
