@@ -92,23 +92,26 @@ class Findings:
         if self.claims:
             lines += ["", "Evidence:"]
             for claim, marker in zip(self.claims, self.markers(prefix), strict=True):
-                for citation in claim["citations"]:
+                for citation in claim.get("citations") or []:
                     lines.append(f"[{marker}] {self._describe(citation)}")
         return "\n".join(lines)
 
     def _describe(self, citation: dict) -> str:
-        source = citation["source"]
+        source = citation.get("source")
         if source in self.evidence.calculations:
             result = self.evidence.calculations[source]
             return f"calculated: {result.expression} = {result.value:,.6g}"
-        chunk = self.evidence.passages[source]
+        chunk = self.evidence.passages.get(source)
+        if chunk is None:
+            return "(no such source)"
         date = f", {chunk.metadata['date']}" if chunk.metadata.get("date") else ""
         old = ", superseded" if chunk.metadata.get("status") == "superseded" else ""
-        return f"{chunk.header} ({chunk.doc_id}{date}{old}): \"{' '.join(citation['quote'].split())}\""
+        return f"{chunk.header} ({chunk.doc_id}{date}{old}): \"{' '.join(str(citation.get('quote', '')).split())}\""
 
 
 def research(question: str, workspace: Workspace, feedback: Optional[str] = None, context: str = "",
-             model: Any = None, max_steps: int = MAX_STEPS) -> Findings:
+             model: Any = None, max_steps: int = MAX_STEPS, check: bool = True) -> Findings:
+    """`check=False` accepts every claim. It exists so that evals can measure what the checks add."""
     model = model or llm
     found = Findings()
     prompt = question + (f"\n\nEarlier findings you can build on:\n{context}" if context else "")
@@ -132,7 +135,7 @@ def research(question: str, workspace: Workspace, feedback: Optional[str] = None
         for call in reply.tool_calls:
             name, arguments = call["name"], call.get("input") or {}
             if name == "submit_answer":
-                failures = _take(arguments, found, question)
+                failures = _take(arguments, found, question, check)
                 if not failures:
                     return found
                 fixes += 1
@@ -150,11 +153,11 @@ def research(question: str, workspace: Workspace, feedback: Optional[str] = None
     return found
 
 
-def _take(answer: Dict[str, Any], found: Findings, question: str) -> List[dict]:
+def _take(answer: Dict[str, Any], found: Findings, question: str, check: bool = True) -> List[dict]:
     """Keep the claims that pass and return the ones that do not. Each submission replaces the last."""
     claims = answer.get("claims")
     claims = [c for c in claims if isinstance(c, dict)] if isinstance(claims, list) else []
-    checked = [(claim, check_claim(claim, found.evidence, question)) for claim in claims]
+    checked = [(claim, check_claim(claim, found.evidence, question) if check else []) for claim in claims]
     found.claims = [claim for claim, problems in checked if not problems]
     found.dropped = [{"text": str(claim.get("text", "")), "problems": problems} for claim, problems in checked if problems]
     found.missing = str(answer.get("missing") or "")

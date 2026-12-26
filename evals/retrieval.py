@@ -15,10 +15,12 @@ import time
 from pathlib import Path
 from typing import Callable, Dict, List
 
+from evals.dealroom import build
 from evals.stats import auc, bootstrap_interval, mcnemar
 from rag.chunking import Document, chunk_by_structure, chunk_fixed
 from rag.index import Index
 from rag.tokens import simple_tokens
+from rag.verify import flat
 
 HERE = Path(__file__).parent
 
@@ -39,8 +41,9 @@ def plain(text: str) -> str:
 
 
 BASELINE = "vectors only, fixed-size chunks (baseline)"
-CHOSEN = "+ reference entries split out (chosen)"
+CHOSEN = "+ scores blended, not ranks (chosen)"
 CONTEXT_BUDGET = 4000  # characters, about 1,000 tokens
+ROOM_BUDGET = 6000
 
 
 def build_systems(documents: List[Document]) -> Dict[str, tuple]:
@@ -53,10 +56,11 @@ def build_systems(documents: List[Document]) -> Dict[str, tuple]:
     return {
         BASELINE: (old_style, "vector"),
         "keywords only, fixed-size chunks": (old_style, "keyword"),
-        "hybrid, fixed-size chunks": (old_style, "hybrid"),
-        "+ smaller chunks that follow sections": (Index(sections, tokenize=simple_tokens, with_header=False), "hybrid"),
-        "+ title and section on every chunk": (Index(sections, tokenize=simple_tokens), "hybrid"),
-        "+ identifier-aware tokens": (Index(sections), "hybrid"),
+        "hybrid, fixed-size chunks": (old_style, "rank-fusion"),
+        "+ smaller chunks that follow sections": (Index(sections, tokenize=simple_tokens, with_header=False), "rank-fusion"),
+        "+ title and section on every chunk": (Index(sections, tokenize=simple_tokens), "rank-fusion"),
+        "+ identifier-aware tokens": (Index(sections), "rank-fusion"),
+        "+ reference entries split out": (chosen, "rank-fusion"),
         CHOSEN: (chosen, "hybrid"),
         "  same, keywords only": (chosen, "keyword"),
         "  same, vectors only": (chosen, "vector"),
@@ -120,11 +124,53 @@ def run(split: str, report: Callable[[str], None] = print) -> dict:
     return {"split": split, "systems": results, "against_baseline": test, "by_kind": by_kind, "coverage_auc": separation}
 
 
+ROOM_SEEDS = {"dev": range(1, 7), "test": range(111, 121)}
+
+
+def run_rooms(split: str, report: Callable[[str], None] = print) -> dict:
+    """
+    Data rooms: does ONE search bring back everything needed to answer? Some questions need several
+    documents, so this also shows how often an agent has to search again.
+    """
+    built = [build(seed) for seed in ROOM_SEEDS[split]]
+    found: Dict[str, Dict[str, bool]] = {}
+    for room in built:
+        whole = [c for d in room.documents for c in chunk_fixed(d)]
+        basic = Index(whole, tokenize=simple_tokens, with_header=False)
+        ours = room.workspace().index
+        for name, index, mode in ((BASELINE, basic, "vector"), ("ours, ranks fused", ours, "rank-fusion"),
+                                  ("ours, scores blended (chosen)", ours, "hybrid")):
+            for task in (t for t in room.tasks if t.evidence):
+                where = None if task.kind == "versions" else {"status": "current"}
+                got, used = [], 0
+                for hit in index.search(task.question, k=40, mode=mode, where=where):
+                    used += len(hit.chunk.text)
+                    if used > ROOM_BUDGET:
+                        break
+                    got.append(flat(hit.chunk.text))
+                found.setdefault(name, {})[task.task_id] = all(any(flat(e) in g for g in got) for e in task.evidence)
+    questions = len(found[BASELINE])
+    report(f"\nData rooms, {split}: {questions} questions over {len(built)} rooms of {len(built[0].documents)} documents")
+    report(f"One search returns all the evidence within {ROOM_BUDGET:,} characters:")
+    out = {}
+    for name, results in found.items():
+        values = [float(v) for v in results.values()]
+        low, high = bootstrap_interval(values)
+        out[name] = {"complete": statistics.mean(values), "interval": [round(low, 3), round(high, 3)]}
+        report(f"  {name:44} {out[name]['complete']:6.2f}   {low:.2f} to {high:.2f}")
+    names = list(found)
+    for before in names[:2]:
+        test = mcnemar(list(found[before].values()), list(found[names[2]].values()))
+        report(f"  chosen against {before}: {test['gained']} gained, {test['lost']} lost (exact McNemar p = {test['p']:.4f})")
+        out[f"against {before}"] = test
+    return {"questions": questions, "systems": out}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--out", help="write the full result as JSON")
     args = parser.parse_args()
-    outcome = run(args.split)
+    outcome = {**run(args.split), "rooms": run_rooms(args.split)}
     if args.out:
         Path(args.out).write_text(json.dumps(outcome, indent=1))

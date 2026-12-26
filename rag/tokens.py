@@ -2,7 +2,7 @@
 import re
 from typing import List
 
-_WORD = re.compile(r"[A-Za-z0-9_]+(?:[.\-/][A-Za-z0-9_]+)*")
+_WORD = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|[A-Za-z0-9_]+(?:[.\-/][A-Za-z0-9_]+)*")
 _PARTS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 STOPWORDS = frozenset(
     "a an and are as at be been but by can could did do does for from had has have how i if in into is it its "
@@ -33,6 +33,9 @@ def tokens(text: str) -> List[str]:
     found = []
     for match in _WORD.finditer(text):
         word = match.group()
+        if "," in word:
+            found.append(word.replace(",", ""))  # '$21,000' is one figure, not '21' and '000'
+            continue
         lowered = word.lower()
         parts = [part.lower() for part in _PARTS.findall(word)]
         if len(parts) > 1 or "_" in word:

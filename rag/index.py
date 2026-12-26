@@ -1,5 +1,5 @@
 """
-Hybrid search over passages: BM25 for exact terms, vectors for meaning, fused by rank.
+Hybrid search over passages: BM25 for exact terms, vectors for meaning, blended by score.
 
 Vectors are compared exactly with numpy. That is simpler than an approximate index and fast enough
 up to roughly a hundred thousand passages; past that, put the same interface over a vector database.
@@ -18,6 +18,7 @@ from rag.embeddings import Embedder, StaticEmbedder
 from rag.tokens import tokens
 
 K1, B, RRF_K = 1.5, 0.75, 60
+KEYWORD_WEIGHT = 0.5  # an equal blend; values from 0.4 to 0.7 scored alike on the dev questions
 
 
 @dataclass(frozen=True)
@@ -81,45 +82,45 @@ class Index:
         present = sum(self.idf(t) for t in terms if any(r == row for r, _ in self._postings.get(t, ())))
         return present / total if total else 0.0
 
-    def search(self, query: str, k: int = 8, mode: str = "hybrid", where: Optional[Dict[str, object]] = None,
-               candidates: int = 50) -> List[Hit]:
+    def search(self, query: str, k: int = 8, mode: str = "hybrid", where: Optional[Dict[str, object]] = None) -> List[Hit]:
         """
         `query` is one search. `search_many` takes several phrasings of the same question.
 
         `where` keeps passages whose metadata matches, e.g. {"workspace": "acme", "status": "current"}.
         It is applied before ranking, so another workspace's text can never reach a prompt.
         """
-        return self.search_many([query], k, mode, where, candidates)
+        return self.search_many([query], k, mode, where)
 
     def search_many(self, queries: Sequence[str], k: int = 8, mode: str = "hybrid",
-                    where: Optional[Dict[str, object]] = None, candidates: int = 50) -> List[Hit]:
+                    where: Optional[Dict[str, object]] = None) -> List[Hit]:
         """Fuse the results of several phrasings, so an agent can search in the document's own words."""
         queries = [q for q in queries if q.strip()]
         allowed = [row for row, chunk in enumerate(self.chunks) if _matches(chunk.metadata, where)]
         if not allowed or not queries:
             return []
-        if mode not in ("keyword", "vector", "hybrid"):
+        if mode not in ("keyword", "vector", "hybrid", "rank-fusion"):
             raise ValueError(f"unknown search mode: {mode}")
-        rankings = []
-        for query in queries:
-            rankings += self._rank(query, allowed, mode, candidates)
+        rows = np.array(allowed)
+        # A passage is as good as its best match, so each phrasing can bring in its own passages.
+        scores = np.max([self._score(query, rows, mode) for query in queries], axis=0)
+        best = [i for i in np.lexsort((rows, -scores)) if scores[i] > 0][:k]
+        return [Hit(self.chunks[rows[i]], float(scores[i]), max(self.coverage(q, rows[i]) for q in queries)) for i in best]
 
-        fused: Dict[int, float] = defaultdict(float)
-        for ranking in rankings:
-            for position, row in enumerate(ranking, start=1):
-                fused[row] += 1 / (RRF_K + position)
-        order = sorted(fused, key=lambda r: (-fused[r], r))[:k]
-        return [Hit(self.chunks[r], fused[r], max(self.coverage(q, r) for q in queries)) for r in order]
-
-    def _rank(self, query: str, allowed: List[int], mode: str, candidates: int) -> List[List[int]]:
-        rankings = []
-        if mode in ("keyword", "hybrid"):
-            scores = self.keyword_scores(query)
-            rankings.append([r for r in sorted(allowed, key=lambda r: -scores[r]) if scores[r] > 0][:candidates])
-        if mode in ("vector", "hybrid"):
-            scores = self.vector_scores(query)
-            rankings.append(sorted(allowed, key=lambda r: -scores[r])[:candidates])
-        return rankings
+    def _score(self, query: str, rows: np.ndarray, mode: str) -> np.ndarray:
+        """
+        Hybrid blends the two scores, each scaled to 0-1 for this query. Blending ranks instead
+        ("rank-fusion", the common default) pushed exact keyword matches down whenever the vectors
+        disagreed; evals/retrieval.py measures the difference.
+        """
+        keyword = self.keyword_scores(query)[rows] if mode != "vector" else np.zeros(len(rows))
+        vector = self.vector_scores(query)[rows] if mode != "keyword" else np.zeros(len(rows))
+        if mode == "rank-fusion":
+            return _reciprocal_rank(keyword) + _reciprocal_rank(vector)
+        keyword = keyword / max(float(keyword.max()), 1e-9)
+        spread = float(vector.max() - vector.min())
+        vector = (vector - vector.min()) / spread if spread > 1e-9 else np.clip(vector, 0, 1)
+        weight = {"keyword": 1.0, "vector": 0.0, "hybrid": KEYWORD_WEIGHT}[mode]
+        return weight * keyword + (1 - weight) * vector
 
     def save(self, folder: str | Path) -> None:
         path = Path(folder)
@@ -139,6 +140,12 @@ class Index:
         lines = (path / "chunks.jsonl").read_text(encoding="utf-8").split("\n")
         chunks = [Chunk(**json.loads(line)) for line in lines if line]
         return cls(chunks, embedder=embedder, vectors=np.load(path / "vectors.npy"))
+
+
+def _reciprocal_rank(scores: np.ndarray, depth: int = 50) -> np.ndarray:
+    ranks = np.empty(len(scores))
+    ranks[np.argsort(-scores, kind="stable")] = np.arange(1, len(scores) + 1)
+    return np.where((scores > 0) & (ranks <= depth), 1 / (RRF_K + ranks), 0.0)
 
 
 def _matches(metadata: Dict[str, str], where: Optional[Dict[str, object]]) -> bool:
