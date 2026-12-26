@@ -132,6 +132,15 @@ def test_cached_prompt_text_is_billed_at_its_own_rates():
     assert run.calls[0].input_tokens == 10_000 and run.calls[0].cost_usd == pytest.approx(0.00109)
 
 
+def test_thinking_drops_the_temperature_and_gets_extra_room():
+    client = Client()
+    with run_scope(RunContext("r", Budget(max_usd=1))):
+        BedrockLLM("global.anthropic.claude-sonnet-4-6", client, thinking=True).invoke(ASK, max_tokens=100)
+    (request,) = client.requests
+    assert request["additionalModelRequestFields"] == {"thinking": {"type": "adaptive"}}
+    assert "temperature" not in request["inferenceConfig"] and request["inferenceConfig"]["maxTokens"] > 5_000
+
+
 def test_a_paused_run_continues_from_its_cache_and_keeps_its_cost(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_CACHE", str(tmp_path / "replies.db"))
     first, budget = Client(), Budget(max_usd=1)

@@ -34,6 +34,9 @@ MODEL_FAST = os.getenv("MODEL_FAST", DEFAULT_MODEL)
 MODEL_STRONG = os.getenv("MODEL_STRONG", DEFAULT_MODEL)
 
 
+THINKING_ROOM = 10_000
+
+
 class ModelUnavailable(RuntimeError):
     """Infrastructure failure: throttling, timeout, network or access. Not a wrong answer."""
 
@@ -100,9 +103,13 @@ def _bedrock_client() -> Any:
 
 
 class BedrockLLM:
-    def __init__(self, model_id: str, client: Any = None, pause_at: float = float("inf")):
-        """After `pause_at` (a time.time() value) no new request is sent; `Paused` is raised instead."""
+    def __init__(self, model_id: str, client: Any = None, pause_at: float = float("inf"), thinking: bool = False):
+        """
+        `thinking` lets the model reason before it answers (Claude 4.6 decides how much is needed).
+        After `pause_at` (a time.time() value) no new request is sent; `Paused` is raised instead.
+        """
         self.model_id = model_id
+        self.thinking = thinking
         self.pause_at = pause_at
         self._client = client
         self._injected = client is not None  # a test double: nothing is billed
@@ -131,6 +138,9 @@ class BedrockLLM:
         long conversations: everything up to the last turn is then re-read cheaply on the next call.
         """
         settings = _family_settings(self.model_id)
+        if self.thinking:  # thinking rejects a temperature, and its tokens count towards the maximum
+            settings = {"extra": {"thinking": {"type": "adaptive"}}}
+            max_tokens = max_tokens + THINKING_ROOM
         request: Dict[str, Any] = {
             "modelId": self.model_id, "messages": turns, "inferenceConfig": {"maxTokens": max_tokens},
         }

@@ -70,8 +70,7 @@ def measure() -> Dict[str, Any]:
         if state:
             bank.set_state(state.initialization_data, state.initialization_actions, [])
         everything = "\n".join(str(v) for v in _values(bank.tools.db.model_dump()))
-        # Handing over is questioned once by design; that costs a step, not the action.
-        case = CaseFile(questioned_hand_over=True, said=str(task.user_scenario), read=read, records=f"{everything}\n{CLOCK}")
+        case = CaseFile(said=str(task.user_scenario), read=read, records=f"{everything}\n{CLOCK}")
         for action in task.evaluation_criteria.actions or []:
             if action.requestor == "assistant":
                 call = {"name": action.name, "input": action.arguments}

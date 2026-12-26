@@ -6,7 +6,7 @@ import pytest
 from agents.bedrock_llm import Reply
 from rag.chunking import Document
 from support.agent import READ, SEARCH, Conversation, SupportAgent, greet, readable
-from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, customer_gave
+from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, customer_gave, question
 from support.knowledge import Knowledge
 
 RECORD = {"name": "Ada Obi", "user_id": "u77", "address": "12 Rose Street, Perth", "email": "ada@example.com",
@@ -112,7 +112,7 @@ def test_a_whole_case_with_a_blocked_call_and_a_mixed_reply():
 
 def test_a_tool_that_was_never_offered_is_blocked():
     """Regression: a live agent called a tool by a name it had read, which skipped every other check."""
-    model = Script([("close_account_1111", {"user_id": "u77"})], "Sorry.")
+    model = Script([("close_account_1111", {"user_id": "u77"})], "Sorry.", "Sorry.")
     talk = Conversation()
     turn = SupportAgent(model, [{"toolSpec": {"name": UNLOCK}}], "", Knowledge(DOCS)).hear(talk, "Close it")
     assert turn.text == "Sorry." and "no tool called" in talk.case.blocked[0]["reason"]
@@ -128,7 +128,7 @@ def test_a_document_is_only_paid_for_once():
 def test_the_agent_sees_what_exists_and_can_read_a_whole_topic():
     model = Script([(READ, {"topic": "branches"}), (READ, {"topic": "loans"})], "Nine.")
     agent = SupportAgent(model, [{"toolSpec": {"name": SEARCH}}], "", Knowledge(DOCS))
-    assert "branches (1)" in agent.system and "uses a tool:\nClosing an account" in agent.system
+    assert "branches (1)" in agent.system and "other topics:\nClosing an account" in agent.system
     assert [t["toolSpec"]["name"] for t in agent.tools] == [SEARCH, READ]  # the bank's own search is replaced
     agent.hear(Conversation(), "When do you open?")
     told = json.dumps(model.prompts[-1])
@@ -139,11 +139,27 @@ def test_search_can_stay_inside_one_topic():
     assert [d.doc_id for d in Knowledge(DOCS).search("account balance nine", topic="branches")] == ["hours"]
 
 
-def test_handing_over_is_questioned_once():
-    hand_over = {"name": "transfer_to_human_agents", "input": {}}
-    file = case()
-    assert "last resort" in check(hand_over, file)
-    assert check(hand_over, file) is None
+def test_actions_are_questioned_once_and_lookups_never():
+    close, look = ({"name": CALL, "input": {"agent_tool_name": t}} for t in ("close_account_1111", "get_cards_3333"))
+    for call, words in (({"name": "transfer_to_human_agents", "input": {}}, "last resort"), (close, "Final check before close_account_1111")):
+        file = case()
+        assert words in question(call, file)
+        assert question(call, file) is None
+    assert question(look, case()) is None
+
+
+def test_the_first_answer_comes_after_a_search():
+    model = Script("I think we open at ten.", [(SEARCH, {"query": "hours"})], "Nine.", "Bye.")
+    agent, talk = SupportAgent(model, [], "", Knowledge(DOCS)), Conversation()
+    assert agent.hear(talk, "When do you open?").text == "Nine."
+    assert "First search the knowledge base" in json.dumps(model.prompts[1]) and "at ten" not in json.dumps(talk.turns)
+    assert agent.hear(talk, "Thanks").text == "Bye."
+
+
+def test_big_topics_show_their_titles():
+    many = [Document(f"g{i}", f"Rule {i}", "text", {"topic": "general"}) for i in range(20)]
+    contents = Knowledge([*many, *DOCS]).contents()
+    assert "general (20)\n  - Rule 0" in contents and "branches (1)\n" in contents
 
 
 def test_the_agent_cannot_loop_for_ever():
