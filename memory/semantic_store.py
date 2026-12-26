@@ -7,6 +7,8 @@ document is read, so nothing an outsider wrote, and nothing private from a docum
 one run and resurface in another. (An earlier version saved a summary of each run's output.)
 """
 import json
+import logging
+import os
 import time
 import uuid
 from typing import Any, Dict, List
@@ -17,6 +19,9 @@ from rag.embeddings import StaticEmbedder
 
 # A nearest neighbour always exists, even when nothing is related. Below this similarity it is noise.
 MIN_SIMILARITY = 0.45
+
+
+logger = logging.getLogger(__name__)
 
 
 class _Embedding(chromadb.EmbeddingFunction):
@@ -42,7 +47,7 @@ class _Embedding(chromadb.EmbeddingFunction):
 
 class SemanticMemoryStore:
     def __init__(self, persist_directory: str = "orchestrator_chroma"):
-        self._directory = persist_directory
+        self._directory = os.path.abspath(persist_directory)  # stays right if the working directory changes
         self._opened = None
 
     @property
@@ -63,6 +68,23 @@ class SemanticMemoryStore:
     def store_memory(self, task: str, approach: str, user_id: str = "default_user") -> str:
         """Save a lesson that a person wrote."""
         return self._add(task, approach, user_id)
+
+    def try_recall(self, query: str, limit: int = 2) -> List[Dict[str, Any]]:
+        """Recall for the planner. Memory only helps with planning, so a broken store must not stop a run."""
+        try:
+            return self.recall_similar_memories(query, limit=limit)
+        except Exception as exc:
+            logger.warning("Long-term memory is unavailable, planning without it: %s", str(exc)[:200])
+            return []
+
+    def try_remember(self, state: Dict[str, Any]) -> bool:
+        """Save a finished run. The answer already exists, so a failure here is only logged."""
+        try:
+            self.remember_run(state)
+            return True
+        except Exception as exc:
+            logger.warning("The run finished, but it could not be saved to memory: %s", str(exc)[:200])
+            return False
 
     def _add(self, task: str, approach: str, user_id: str) -> str:
         memory_id, now = f"mem_{uuid.uuid4().hex[:8]}", time.time()

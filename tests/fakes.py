@@ -60,7 +60,7 @@ class FakeLLM:
 
 def install(monkeypatch, llm, tool=None):
     monkeypatch.setattr(supervisor, "llm", llm)
-    monkeypatch.setattr(supervisor.semantic_memory, "recall_similar_memories", lambda *a, **k: [])
+    monkeypatch.setattr(supervisor.semantic_memory, "try_recall", lambda *a, **k: [])
     monkeypatch.setattr(reviewer, "llm", llm)
     monkeypatch.setattr(specialists, "llm", llm)
     monkeypatch.setattr(specialists, "llm_sonnet", llm)

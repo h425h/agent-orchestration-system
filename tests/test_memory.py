@@ -43,3 +43,25 @@ def test_old_unused_memories_expire(store):
     store.store_memory("Compare revenue growth", "x")
     assert store.expire_stale_memories(max_age_seconds=3600) == 0
     assert store.expire_stale_memories(max_age_seconds=-1) == 1
+
+
+def test_the_store_survives_a_change_of_directory(tmp_path, monkeypatch):
+    """Regression: a relative path broke about one run in four once the working directory moved."""
+    monkeypatch.chdir(tmp_path)
+    store = SemanticMemoryStore("chroma")
+    store.store_memory("Compare revenue growth", "Use the filings")
+    (tmp_path / "elsewhere").mkdir()
+    monkeypatch.chdir(tmp_path / "elsewhere")
+    for number in range(20):
+        store.store_memory(f"Task {number}", "x")
+    assert store.recall_similar_memories("Compare revenue growth")
+    assert not (tmp_path / "elsewhere" / "chroma").exists()
+
+
+def test_a_broken_store_never_stops_a_run(store, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("Error reading from hnsw segment reader")
+
+    monkeypatch.setattr(store, "recall_similar_memories", broken)
+    monkeypatch.setattr(store, "remember_run", broken)
+    assert store.try_recall("anything") == [] and store.try_remember({}) is False

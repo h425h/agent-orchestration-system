@@ -101,7 +101,7 @@ def _drive(thread_id: str, db_path: str, max_usd: float, advance: Callable) -> d
         root.attributes["run_status"] = status
 
         if status == "completed" and state["mode"] != "solo":  # a solo run has no plan worth remembering
-            semantic_memory.remember_run(state)
+            semantic_memory.try_remember(state)
 
     cost_tracker.record_run(thread_id, context.calls)
     summary = cost_tracker.get_run_summary(thread_id)

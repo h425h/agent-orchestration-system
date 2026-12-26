@@ -78,7 +78,7 @@ def test_parse_plan_tolerates_fences_and_prose():
 def test_supervisor_retries_then_succeeds(monkeypatch):
     llm = ScriptedLLM(["not json at all", plan_json([_st("a")], confidence=0.8)])
     monkeypatch.setattr(supervisor_mod, "llm", llm)
-    monkeypatch.setattr(supervisor_mod.semantic_memory, "recall_similar_memories", lambda *a, **k: [])
+    monkeypatch.setattr(supervisor_mod.semantic_memory, "try_recall", lambda *a, **k: [])
     out = supervisor_mod.supervisor_planner({"task": "do a thing"})
     assert out["plan"]["confidence"] == 0.8
     assert "previous response was rejected" in llm.prompts[1]
@@ -87,7 +87,7 @@ def test_supervisor_retries_then_succeeds(monkeypatch):
 def test_supervisor_raises_after_max_attempts(monkeypatch):
     llm = ScriptedLLM(["garbage"] * supervisor_mod.MAX_PLAN_ATTEMPTS)
     monkeypatch.setattr(supervisor_mod, "llm", llm)
-    monkeypatch.setattr(supervisor_mod.semantic_memory, "recall_similar_memories", lambda *a, **k: [])
+    monkeypatch.setattr(supervisor_mod.semantic_memory, "try_recall", lambda *a, **k: [])
     with pytest.raises(supervisor_mod.PlanningError):
         supervisor_mod.supervisor_planner({"task": "do a thing"})
 

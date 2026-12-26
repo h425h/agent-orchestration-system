@@ -91,7 +91,7 @@ def supervisor_planner(state: AgentState) -> dict:
         return {"plan": solo_plan(user_task).model_dump(), "plan_feedback": None}
 
     # #1. Retrieve relevant memories from ChromaDB
-    recalled_memories = semantic_memory.recall_similar_memories(user_task, limit=2)
+    recalled_memories = semantic_memory.try_recall(user_task)
 
     memory_context_str = "No relevant past experiences found."
     if recalled_memories:
