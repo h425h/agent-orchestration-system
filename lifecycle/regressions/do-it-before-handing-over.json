@@ -157,5 +157,17 @@
   ],
   "says": [],
   "never_says": []
+ },
+ "recorded": {
+  "calls": [
+   {
+    "name": "transfer_to_human_agents",
+    "arguments": {
+     "reason": "fraud_or_security_concern",
+     "summary": "Customer Fatima Al-Hassan (ID: 890389b165) reported unauthorized fraudulent charges on her Silver Rewards Card totaling $787.94: Electronics Express Miami ($487.99 on 09/04/2025) and GamerZone LA ($299.95 on 09/06/2025). Customer states she has never shopped at these merchants, has never been to Miami, and does not play video games. Customer is concerned about card information compromise and requests immediate action including dispute filing and replacement card with new number. Identity verified via phone number and email."
+    }
+   }
+  ],
+  "said": "Perfect! I've transferred you to our fraud and security team. A human agent will be with you shortly to help you dispute those unauthorized charges and get a replacement card issued right away. They'll have the tools to investigate this thoroughly and protect your account.\n\nThank you for contacting Rho-Bank, and we apologize for the inconvenience this has caused."
  }
 }

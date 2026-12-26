@@ -22,9 +22,14 @@ Each came from a live conversation on tau-bench that our own agent got wrong.
 | `do-it-before-handing-over` | A customer needed a new card after fraud. The agent transferred her, though it could order one |
 | `hand-over-when-nothing-covers-it` | The opposite mistake: no document covered the request, and the agent guessed instead of transferring |
 | `compare-every-product` | The agent said no better card existed. One did |
-| `check-every-transaction` | Two transactions were wrong. The agent found one and stopped |
+| `check-every-transaction` | Two transactions were wrong. The agent reported one and invented a reason why the other was fine |
 
-The second and third pull in opposite directions on purpose. A fix for one that breaks the other does not get through the gate.
+**The tests are tested.** Each one keeps what the agent really did and must fail on it. When that rule was added, `check-every-transaction`
+turned out to be broken: it passed on its own mistake, because the agent had named the second transaction but called it correct. The test is
+fixed, and a test that would miss its own mistake can no longer be saved. The idea comes from LangChain's course on
+[improving agents with evals](https://langchain-ai.github.io/lca-lessons/evals/m2/m2.4-rebookbench.html).
+
+`do-it-before-handing-over` and `hand-over-when-nothing-covers-it` pull in opposite directions on purpose. A fix for one that breaks the other does not get through the gate.
 
 Replaying one turn takes a few model calls instead of a whole conversation. These tests have **not been run on a live model yet**; the replay,
 the judging and the gate are tested with scripted models.

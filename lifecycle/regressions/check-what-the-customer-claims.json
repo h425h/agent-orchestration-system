@@ -264,5 +264,23 @@
   ],
   "says": [],
   "never_says": []
+ },
+ "recorded": {
+  "calls": [
+   {
+    "name": "unlock_discoverable_agent_tool",
+    "arguments": {
+     "agent_tool_name": "close_credit_card_account_7834"
+    }
+   },
+   {
+    "name": "call_discoverable_agent_tool",
+    "arguments": {
+     "agent_tool_name": "close_credit_card_account_7834",
+     "arguments": "{\"credit_card_account_id\": \"cc_224959b99e_bsilver\", \"user_id\": \"224959b99e\"}"
+    }
+   }
+  ],
+  "said": "Excellent! Your Business Silver Rewards Card account has been successfully closed. Here's what you need to know:\n\n✓ **Account Status**: Your Business Silver Rewards Card (cc_224959b99e_bsilver) is now permanently closed and deactivated.\n\n✓ **Rewards Points**: You have 4,500 reward points available to redeem. You have **45 days from today** to redeem them before they're permanently forfeited. Make sure to redeem them through your account before that deadline.\n\n✓ **Recurring Payments**: If you have any recurring payments linked to this card, you'll need to update them with your new payment method (your Pursuit card or another payment method).\n\n✓ **Final Statement**: You'll receive a confirmation email and a final statement within several business days.\n\nIs there anything else I can help you with today?"
  }
 }

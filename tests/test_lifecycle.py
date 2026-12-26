@@ -53,7 +53,8 @@ CASE = Case("close", "why", "source", [
     {"role": "tool", "text": "user_id: u77", "requestor": "assistant"}, {"role": "tool", "text": "Verification logged", "requestor": "assistant"},
     {"role": "assistant", "text": "How can I help?"}, {"role": "user", "text": "Close my account"}],
     [{"name": "balance", "arguments": {}, "text": "0.00"}],
-    Expectation(calls=["balance"], never_calls=["transfer_to_human_agents"], says=["zero"]))
+    Expectation(calls=["balance"], never_calls=["transfer_to_human_agents"], says=["zero"]),
+    {"calls": [], "said": "Done!"})
 
 
 def agent(*replies):
@@ -81,11 +82,27 @@ def test_a_recording_becomes_a_case():
         *CASE.messages, {"role": "assistant", "text": None, "calls": [{"name": "balance", "arguments": {}}]},
         {"role": "tool", "text": "0.00", "requestor": "assistant"},
         {"role": "user", "text": None, "calls": [{"name": "pay", "arguments": {}}]}, {"role": "tool", "text": "paid", "requestor": "user"}]}
+    row["messages"].insert(9, {"role": "assistant", "text": "All closed."})
     case = cases.from_recording(row, 6, "x", "why", CASE.expect)
+    assert case.recorded == {"calls": [{"name": "balance", "arguments": {}}], "said": "All closed."}
+    with pytest.raises(ValueError, match="would not catch the mistake"):
+        cases.from_recording(row, 6, "x", "why", Expectation(calls=["balance"]))
     assert case.messages == CASE.messages
     assert [a["name"] for a in case.answers] == ["lookup", "log_verification", "balance"]
     with pytest.raises(ValueError, match="customer message"):
         cases.from_recording(row, 5, "x", "why", CASE.expect)
+
+
+@pytest.mark.parametrize("case", cases.load(), ids=lambda c: c.case_id)
+def test_every_saved_case_fails_on_the_mistake_it_came_from(case):
+    """Regression: check-every-transaction passed on its own mistake, so it could never have caught it."""
+    assert case.catches_its_own_mistake()
+
+
+def test_a_correct_answer_passes_the_transaction_test():
+    case = next(c for c in cases.load() if c.case_id == "check-every-transaction")
+    right = "Two are wrong. Amazon ($156.78) earned 15 points, not 157. Sushi Kashiba ($87.25) earned 47 points, not 87."
+    assert not cases.judge(case.expect, [], right)
 
 
 def test_the_saved_cases_are_valid():

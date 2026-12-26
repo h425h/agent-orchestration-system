@@ -4,6 +4,9 @@ Turn a conversation that went wrong into a regression test.
 A reviewer marks the customer message where the agent should have done something else, and says what. The
 conversation up to there is frozen. The test replays it, lets the agent take its next turn against recorded
 tool answers, and checks what it did. That costs a few model calls instead of a whole conversation.
+
+A test is only worth having if it catches the mistake it was written for, so each one keeps what the agent really did
+and must fail on it. `Case.catches_its_own_mistake` needs no model.
 """
 import json
 import re
@@ -35,6 +38,11 @@ class Case:
     messages: List[Dict[str, Any]]        # up to and including the marked customer message
     answers: List[Dict[str, Any]]         # what the tools returned: {"name", "arguments", "text"}
     expect: Expectation
+    recorded: Dict[str, Any]              # what the agent did in that turn: {"calls": [...], "said": "..."}
+
+    def catches_its_own_mistake(self) -> bool:
+        calls = [{"name": c["name"], "input": c.get("arguments") or {}} for c in self.recorded["calls"]]
+        return bool(judge(self.expect, calls, self.recorded["said"]))
 
     def save(self, folder: Path = FOLDER) -> Path:
         path = Path(folder) / f"{self.case_id}.json"
@@ -61,6 +69,19 @@ def _tool_answers(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return answers
 
 
+def recorded_turn(messages: List[Dict[str, Any]], at: int) -> Dict[str, Any]:
+    """Everything the agent did between the customer message at `at` and its next reply, and that reply."""
+    calls: List[Dict[str, Any]] = []
+    for message in messages[at + 1:]:
+        if message["role"] == "assistant":
+            calls += message.get("calls") or []
+            if not message.get("calls"):
+                return {"calls": calls, "said": message.get("text") or ""}
+        elif message["role"] == "user":
+            break
+    return {"calls": calls, "said": ""}
+
+
 def from_recording(row: Dict[str, Any], at: int, case_id: str, why: str, expect: Expectation) -> Case:
     """`at` is the position of the customer message after which the agent went wrong."""
     messages = row["messages"]
@@ -68,7 +89,11 @@ def from_recording(row: Dict[str, Any], at: int, case_id: str, why: str, expect:
         raise ValueError("mark a customer message; the test starts with the agent's reply to it")
     # The customer's own tool calls are not part of what the agent sees.
     seen = [m for m in messages[:at + 1] if not (m["role"] == "user" and m.get("calls")) and m.get("requestor") != "user"]
-    return Case(case_id, why, f"{row['task']} {row['agent']} {row['version']}", seen, _tool_answers(messages), expect)
+    case = Case(case_id, why, f"{row['task']} {row['agent']} {row['version']}", seen, _tool_answers(messages), expect,
+                recorded_turn(messages, at))
+    if not case.catches_its_own_mistake():
+        raise ValueError("this test passes on the conversation it came from, so it would not catch the mistake")
+    return case
 
 
 def replay(case: Case) -> Conversation:
