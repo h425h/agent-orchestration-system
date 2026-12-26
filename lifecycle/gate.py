@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Sequence
 from evals.stats import mcnemar
 
 MAX_COST_RISE = 0.25
+ATTEMPTS = 3  # agents vary from run to run, so passing once says little
 
 
 @dataclass
@@ -56,7 +57,10 @@ def decide(live: Sequence[Dict[str, Any]], new: Sequence[Dict[str, Any]], must_p
     gained, lost, p = test["gained"], test["lost"], test["p"]
     better = gained > lost and p < 0.05
     evidence = (f"{'Proven better' if better else 'Not proven better'} on {len(shared)} shared tests: "
-                f"{gained} gained, {lost} lost, p = {p:.2f}.")
+                f"{gained} gained, {lost} lost, p = {p:.2f}.\n"
+                f"Passed on every attempt: {sum(r >= 1 for r in rate_after)} of {len(shared)} (live: {sum(r >= 1 for r in rate_before)}).")
+    if shared and (fewest := min(len(after[t]) for t in shared)) < ATTEMPTS:
+        evidence += f" Some tests ran only {fewest} time{'s' * (fewest > 1)}; {ATTEMPTS} are needed to call a result reliable."
     return Decision(not reasons, reasons, evidence)
 
 

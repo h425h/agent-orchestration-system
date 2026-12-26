@@ -6,10 +6,10 @@ the tools returned, and gets back either a message for the customer or tool call
 """
 import json
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from runtime.context import role_scope
-from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, question
+from support.guards import CALL, UNLOCK, VERIFY, CaseFile, admit, check, question
 from support.knowledge import MAX_TOPIC_DOCUMENTS, Knowledge
 from support.specialists import Comparer
 
@@ -119,7 +119,7 @@ class SupportAgent:
             else:
                 talk.case.records += f"\n{content}"
             if call["name"] == VERIFY and not failed:
-                talk.case.verified = True
+                talk.case.verified.add(str(call["input"].get("user_id")))
             if call["name"] == UNLOCK and not failed:
                 talk.case.unlocked.add(str(call["input"].get("agent_tool_name")))
         self._answer_calls(talk)
@@ -141,7 +141,7 @@ class SupportAgent:
             talk.turns.append(reply.message)
             talk.asked, talk.held = reply.tool_calls, {}
             outgoing = []
-            verifying = False
+            verifying: Set[str] = set()
             for call in reply.tool_calls:
                 if call["name"] == COMPARE and self.comparer:
                     talk.held[call["toolUseId"]] = self._compare(talk, call.get("input") or {})
@@ -150,14 +150,16 @@ class SupportAgent:
                     talk.held[call["toolUseId"]] = self._look_up(talk, call["name"], call.get("input") or {})
                     continue
                 # A verification that passed its own check counts for the calls that follow it in this reply.
-                before, talk.case.verified = talk.case.verified, talk.case.verified or verifying
+                before, talk.case.verified = talk.case.verified, talk.case.verified | verifying
                 reason = (self._unknown_tool(call) or check(call, talk.case) or question(call, talk.case)) if self.guards else None
                 talk.case.verified = before
                 if reason:
                     talk.case.blocked.append({"tool": call["name"], "reason": reason})
                     talk.held[call["toolUseId"]] = f"Not run. {reason}"
                     continue
-                verifying = verifying or call["name"] == VERIFY
+                if call["name"] == VERIFY:
+                    verifying.add(str(call["input"].get("user_id")))
+                admit(call, talk.case)
                 outgoing.append(call)
             if outgoing:
                 return Turn(calls=outgoing)

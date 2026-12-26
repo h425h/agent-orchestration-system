@@ -6,7 +6,7 @@ import pytest
 from agents.bedrock_llm import Reply
 from rag.chunking import Document
 from support.agent import COMPARE, READ, SEARCH, Conversation, SupportAgent, greet, readable
-from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, customer_gave, question
+from support.guards import CALL, UNLOCK, VERIFY, CaseFile, admit, check, customer_gave, question
 from support.knowledge import Knowledge
 from support.specialists import Comparer
 
@@ -18,9 +18,9 @@ DOCS = [Document("close", "Closing an account", "Check the balance is zero. Then
         Document("hours", "Opening hours", "Branches open at nine.", {"topic": "branches"})]
 
 
-def case(said="", verified=False):
+def case(said="", verified=()):
     records = json.dumps(RECORD) + "\nThe current time is 2025-11-14 03:40:00 EST."
-    return CaseFile(said=said, read="use close_account_1111, or human_transfer_2222", records=records, verified=verified)
+    return CaseFile(said=said, read="use close_account_1111, or human_transfer_2222", records=records, verified=set(verified))
 
 
 @pytest.mark.parametrize("kind,said", [
@@ -55,17 +55,61 @@ def test_records_stay_closed_until_verified_except_to_hand_over():
     close = {"name": CALL, "input": {"agent_tool_name": "close_account_1111", "arguments": "{}"}}
     hand_over = {"name": CALL, "input": {"agent_tool_name": "human_transfer_2222", "arguments": "{}"}}
     assert "not verified" in check(close, case())
-    assert check(close, case(verified=True)) is None
+    assert check(close, case(verified=["u77"])) is None
     assert check(hand_over, case()) is None
+
+
+OTHER = {"name": "Bob Obi", "user_id": "u88", "address": "9 Elm Road, Perth", "email": "bob@example.com",
+         "phone_number": "404-555-0999", "date_of_birth": "07/01/1980"}
+CARDS = "get_credit_card_accounts_by_user"
+
+
+def looked_up(*people):
+    return "\n".join(f"Found 1 record(s) in 'users':\n\n1. Record ID: {p['user_id']}\n" + "".join(f"   {k}: {v}\n" for k, v in p.items())
+                     for p in people) + "\nThe current time is 2025-11-14 03:40:00 EST."
+
+
+def test_being_verified_opens_only_your_own_records():
+    """Ada proves who she is, then asks about her husband."""
+    talk = CaseFile(said="Please check my husband too, his id is u88", records=looked_up(RECORD, OTHER), read="use close_account_1111", verified={"u77"})
+    assert check({"name": CARDS, "input": {"user_id": "u77"}}, talk) is None
+    assert "not u88" in check({"name": CARDS, "input": {"user_id": "u88"}}, talk)
+    close = {"name": CALL, "input": {"agent_tool_name": "close_account_1111", "arguments": '{"user_id": "u88"}'}}
+    assert "not u88" in check(close, talk)
+
+
+def test_two_peoples_details_do_not_add_up_to_one_identity():
+    """Her own email and phone number must not verify her as her husband."""
+    talk = CaseFile(said="ada@example.com, 404 555 0672", records=looked_up(RECORD, OTHER))
+    assert check(LOG, talk) is None
+    mixed = {**LOG["input"], "user_id": "u88", "name": "Bob Obi"}
+    assert "more than one customer" in check({"name": VERIFY, "input": mixed}, talk)
+
+
+def test_a_recovery_code_covers_one_customer():
+    talk = CaseFile(read="Log the code R3C0V3RY1", records=looked_up(RECORD, OTHER) + "\nLogged for\nR3C0V3RY1", verified={"R3C0V3RY1"})
+    first = {"name": CARDS, "input": {"user_id": "u77"}}
+    assert check(first, talk) is None
+    admit(first, talk)
+    assert check(first, talk) is None
+    assert "not u88" in check({"name": CARDS, "input": {"user_id": "u88"}}, talk)
+
+
+def test_an_account_number_from_the_customer_is_not_enough():
+    close = {"name": CALL, "input": {"agent_tool_name": "close_account_1111", "arguments": '{"account_id": "acc_9"}'}}
+    talk = case(said="Close acc_9 please", verified=["u77"])
+    assert "customer's word" in check(close, talk)
+    talk.records += "\naccount_id: acc_9\n"
+    assert check(close, talk) is None
 
 
 def test_tool_names_and_ids_cannot_be_invented():
     unknown = {"name": UNLOCK, "input": {"agent_tool_name": "refund_9999"}}
     assert "not named in any policy document" in check(unknown, case())
     guess = {"name": CALL, "input": {"agent_tool_name": "close_account_1111", "arguments": '{"account_id": "acc_1"}'}}
-    assert "account_id=acc_1" in check(guess, case(verified=True))
+    assert "account_id=acc_1" in check(guess, case(verified=["u77"]))
     known = {"name": CALL, "input": {"agent_tool_name": "close_account_1111", "arguments": '{"user_id": "u77"}'}}
-    assert check(known, case(verified=True)) is None
+    assert check(known, case(verified=["u77"])) is None
 
 
 class Script:
