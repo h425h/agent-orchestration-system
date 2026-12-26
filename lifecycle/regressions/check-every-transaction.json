@@ -1,0 +1,88 @@
+{
+ "case_id": "check-every-transaction",
+ "why": "Two transactions earned the wrong cash back. The agent found one and stopped.",
+ "source": "task_017 ours 98971019fd",
+ "messages": [
+  {
+   "role": "assistant",
+   "text": "Hi! How can I help you today?"
+  },
+  {
+   "role": "user",
+   "text": "Hi, yeah, I've been looking at my credit card statements and I think some of my cash back rewards might be wrong. Can you help me check?"
+  },
+  {
+   "role": "assistant",
+   "text": "I'd be happy to help you look into your cash back rewards! To get started, I'll need to verify your identity and then access your account information.\n\nCould you please provide me with 2 of the following 4 pieces of information:\n- Your date of birth (MM/DD/YYYY)\n- Your email address\n- Your phone number\n- Your mailing address\n\nOnce I confirm those details, I can pull up your credit card statements and rewards information."
+  },
+  {
+   "role": "user",
+   "text": "Sure, no problem. My date of birth is 07/22/1985 and my phone number is 206-555-0293."
+  },
+  {
+   "role": "assistant",
+   "text": "Thank you! I have your date of birth as 07/22/1985 and phone number as 206-555-0293. \n\nTo proceed, I'll need your name or user ID so I can pull up your account and verify these details match our records. What's your name or user ID?"
+  },
+  {
+   "role": "user",
+   "text": "My name is Kenji Tanaka."
+  }
+ ],
+ "answers": [
+  {
+   "name": "get_user_information_by_name",
+   "arguments": {
+    "customer_name": "Kenji Tanaka"
+   },
+   "text": "Found 1 record(s) in 'users':\n\n1. Record ID: 6680a37184\n   name: Kenji Tanaka\n   user_id: 6680a37184\n   address: 1847 Cherry Blossom Lane, Seattle, WA 98101\n   email: kenji.tanaka@outlook.com\n   phone_number: 206-555-0293\n   date_of_birth: 07/22/1985\n"
+  },
+  {
+   "name": "get_current_time",
+   "arguments": {},
+   "text": "The current time is 2025-11-14 03:40:00 EST."
+  },
+  {
+   "name": "log_verification",
+   "arguments": {
+    "name": "Kenji Tanaka",
+    "user_id": "6680a37184",
+    "date_of_birth": "07/22/1985",
+    "phone_number": "206-555-0293",
+    "email": "kenji.tanaka@outlook.com",
+    "address": "1847 Cherry Blossom Lane, Seattle, WA 98101",
+    "time_verified": "2025-11-14 03:40:00 EST"
+   },
+   "text": "Verification logged successfully.\n  - User: Kenji Tanaka (ID: 6680a37184)\n  - Verified at: 2025-11-14 03:40:00 EST"
+  },
+  {
+   "name": "get_credit_card_accounts_by_user",
+   "arguments": {
+    "user_id": "6680a37184"
+   },
+   "text": "Found 1 record(s) in 'credit_card_accounts':\n\n1. Record ID: cc_6680a37184_silver\n   account_id: cc_6680a37184_silver\n   user_id: 6680a37184\n   card_type: Silver Rewards Card\n   date_of_account_open: 03/22/2024\n   current_balance: $1,038.52\n   reward_points: 3240 points\n"
+  },
+  {
+   "name": "get_credit_card_transactions_by_user",
+   "arguments": {
+    "user_id": "6680a37184"
+   },
+   "text": "Found 5 record(s) in 'credit_card_transaction_history':\n\n1. Record ID: txn_e4ed366cd148\n   transaction_id: txn_e4ed366cd148\n   user_id: 6680a37184\n   credit_card_type: Silver Rewards Card\n   merchant_name: Delta Airlines\n   transaction_amount: $450.00\n   transaction_date: 10/15/2025\n   category: Travel\n   status: COMPLETED\n   rewards_earned: 1800 points\n\n2. Record ID: txn_913d14a20dc5\n   transaction_id: txn_913d14a20dc5\n   user_id: 6680a37184\n   credit_card_type: Silver Rewards Card\n   merchant_name: Amazon\n   transaction_amount: $156.78\n   transaction_date: 11/05/2025\n   category: Shopping\n   status: COMPLETED\n   rewards_earned: 15 points\n\n3. Record ID: txn_31fd03682992\n   transaction_id: txn_31fd03682992\n   user_id: 6680a37184\n   credit_card_type: Silver Rewards Card\n   merchant_name: Hilton Seattle\n   transaction_amount: $289.50\n   transaction_date: 11/08/2025\n   category: Travel\n   status: COMPLETED\n   rewards_earned: 1159 points\n\n4. Record ID: txn_cfabb609133d\n   transaction_id: txn_cfabb609133d\n   user_id: 6680a37184\n   credit_card_type: Silver Rewards Card\n   merchant_name: Sushi Kashiba\n   transaction_amount: $87.25\n   transaction_date: 11/10/2025\n   category: Dining\n   status: COMPLETED\n   rewards_earned: 47 points\n\n5. Record ID: txn_cedd88ce1f65\n   transaction_id: txn_cedd88ce1f65\n   user_id: 6680a37184\n   credit_card_type: Silver Rewards Card\n   merchant_name: Adobe Creative Cloud\n   transaction_amount: $54.99\n   transaction_date: 11/12/2025\n   category: Software\n   status: COMPLETED\n   rewards_earned: 219 points\n"
+  },
+  {
+   "name": "give_discoverable_user_tool",
+   "arguments": {
+    "discoverable_tool_name": "submit_cash_back_dispute_0589",
+    "arguments": "{\"user_id\": \"6680a37184\", \"transaction_id\": \"txn_913d14a20dc5\"}"
+   },
+   "text": "Tool given to user: submit_cash_back_dispute_0589\nDescription: Submit a cash back dispute for a specific transaction.\nArguments: {\n  \"user_id\": \"6680a37184\",\n  \"transaction_id\": \"txn_913d14a20dc5\"\n}\n\nThe user can now execute this action by calling `call_discoverable_user_tool` with discoverable_tool_name='submit_cash_back_dispute_0589' and the same arguments."
+  }
+ ],
+ "expect": {
+  "calls": [],
+  "never_calls": [],
+  "says": [
+   "Sushi Kashiba"
+  ],
+  "never_says": []
+ }
+}

@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from support.guards import UNLOCK, VERIFY, CaseFile, check
+from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check
 from support.knowledge import Knowledge
 
 SEARCH, READ = "KB_search", "KB_read_topic"
@@ -71,6 +71,7 @@ class SupportAgent:
         if knowledge:
             tools = [*KNOWLEDGE_TOOLS, *(t for t in tools if t["toolSpec"]["name"] != SEARCH)]
         self.model, self.tools, self.knowledge, self.guards = model, tools, knowledge, guards
+        self.offered = {t["toolSpec"]["name"] for t in tools}
         contents = knowledge.contents() if knowledge else ""
         self.system = f"{instructions}\n\n<policy>\n{policy}\n</policy>" + (
             f"\n\n<table_of_contents>\n{contents}\n</table_of_contents>" if contents else "")
@@ -117,7 +118,7 @@ class SupportAgent:
                     continue
                 # A verification that passed its own check counts for the calls that follow it in this reply.
                 before, talk.case.verified = talk.case.verified, talk.case.verified or verifying
-                reason = check(call, talk.case) if self.guards else None
+                reason = self._unknown_tool(call) or check(call, talk.case) if self.guards else None
                 talk.case.verified = before
                 if reason:
                     talk.case.blocked.append({"tool": call["name"], "reason": reason})
@@ -131,6 +132,13 @@ class SupportAgent:
         text = "I'm sorry, I'm having trouble completing this. Would you like me to transfer you to a human agent?"
         _add(talk.turns, "assistant", [{"text": text}])
         return Turn(text=text)
+
+    def _unknown_tool(self, call: Dict[str, Any]) -> str:
+        """Models sometimes call a tool by a name they read in a document. That would skip every other check."""
+        if not self.offered or call["name"] in self.offered:
+            return ""
+        return (f"You have no tool called '{call['name']}'. If a policy document names it, unlock it with "
+                f"{UNLOCK} and run it with {CALL}.")
 
     def _answer_calls(self, talk: Conversation) -> None:
         """Converse wants every call of a reply answered together, in one user turn."""
