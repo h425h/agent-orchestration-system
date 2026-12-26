@@ -154,6 +154,6 @@ def test_pipeline_reports_a_budget_stop(monkeypatch, tmp_path):
     import main
 
     monkeypatch.setattr(supervisor, "llm", BedrockLLM(HAIKU, Client()))
-    monkeypatch.setattr(supervisor.semantic_memory, "recall_similar_memories", lambda *a, **k: [])
+    monkeypatch.setattr(supervisor.semantic_memory, "try_recall", lambda *a, **k: [])
     result = main.run_orchestration_pipeline("task", db_path=str(tmp_path / "s.db"), max_usd=0.00001)
     assert result["status"] == "budget_stopped" and result["cost_summary"]["llm_calls"] == 0
