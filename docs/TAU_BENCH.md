@@ -41,7 +41,18 @@ used as evidence. Changes were then tested mostly on the failures:
 
 These are small samples and the changes overlap, so they guided decisions and prove nothing.
 
-**Not measured yet: the final comparison.** 64 unseen tasks (`evals/tau_split.json`), our agent against tau-bench's own agent on the same model.
+**Final comparison, Claude Sonnet 4.6, stopped early** ([data](../evals/results/tau_final.json)). 64 unseen tasks were planned, in a fixed random order,
+one attempt each, with the code frozen. The AWS daily token limit ended the run with 9 tasks finished by both agents:
+
+| Agent | Solved | 95% interval | Cost per conversation |
+|---|---|---|---|
+| tau-bench's own agent | 1 of 9 | 2% to 44% | $0.41 |
+| Ours | 1 of 9 | 2% to 44% | $0.37 |
+
+**There is still no evidence that our agent is better.** Each solved one task that the other did not (p = 1.00), and the release gate blocks ours.
+Long conversations were more likely to be cut off, so the finished tasks lean towards shorter ones. The 44% on the practice set did not carry over:
+counting unpaired runs too, ours solved 1 of 11 unseen tasks. The comparison specialist was used in only one of those conversations, so an
+improvement on "which is best?" questions says little about the rest.
 
 **First pilot, Claude Haiku 4.5, an earlier version, one attempt per task.** Seven tasks were drawn at random from those with at most five
 reference actions, before the final changes, and were not looked at until the agent was frozen:

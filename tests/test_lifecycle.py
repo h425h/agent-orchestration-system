@@ -138,3 +138,14 @@ def test_the_gate_blocks_our_own_pilot():
                     for r in rows if r["set"] == "unseen" and r["agent"] == name] for name in ("stock", "ours"))
     decision = gate.decide(stock, ours)
     assert not decision.allowed and "task_032" in str(decision) and "1 gained, 1 lost" in decision.evidence
+
+
+def test_the_final_comparison_is_reported_as_it_stands():
+    from pathlib import Path
+    data = json.loads((Path(__file__).parent.parent / "evals/results/tau_final.json").read_text())
+    by_agent = {a: {c["task"]: c for c in data["conversations"] if c["agent"] == a} for a in ("stock", "ours")}
+    both = sorted(set(by_agent["stock"]) & set(by_agent["ours"]))
+    stock, ours = ([{"test": t, "passed": by_agent[a][t]["solved"], "usd": by_agent[a][t]["usd"]} for t in both] for a in ("stock", "ours"))
+    decision = gate.decide(stock, ours)
+    assert len(both) == 9 and sum(r["passed"] for r in stock) == sum(r["passed"] for r in ours) == 1
+    assert not decision.allowed and "Not proven better" in decision.evidence

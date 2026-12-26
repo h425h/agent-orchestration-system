@@ -1,0 +1,149 @@
+{
+ "about": "Final comparison on unseen tasks, stopped early by the AWS daily token limit. Tasks ran in a fixed random order. Costs leave out the simulated customer.",
+ "status": "incomplete",
+ "model": "global.anthropic.claude-sonnet-4-6",
+ "customer": "global.anthropic.claude-sonnet-4-6",
+ "date": "2026-12-27",
+ "code": "8fc1d54",
+ "planned_tasks": 64,
+ "conversations": [
+  {
+   "task": "task_021",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.2279
+  },
+  {
+   "task": "task_021",
+   "agent": "stock",
+   "solved": true,
+   "usd": 0.2756
+  },
+  {
+   "task": "task_024",
+   "agent": "stock",
+   "solved": true,
+   "usd": 0.2199
+  },
+  {
+   "task": "task_039",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.3204
+  },
+  {
+   "task": "task_039",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.2935
+  },
+  {
+   "task": "task_041",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.5783
+  },
+  {
+   "task": "task_041",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.3698
+  },
+  {
+   "task": "task_044",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.3538
+  },
+  {
+   "task": "task_044",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.4102
+  },
+  {
+   "task": "task_061",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.2873
+  },
+  {
+   "task": "task_065",
+   "agent": "stock",
+   "solved": false,
+   "usd": 1.0694
+  },
+  {
+   "task": "task_072",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.3638
+  },
+  {
+   "task": "task_072",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.0583
+  },
+  {
+   "task": "task_073",
+   "agent": "ours",
+   "solved": true,
+   "usd": 0.4737
+  },
+  {
+   "task": "task_073",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.4925
+  },
+  {
+   "task": "task_084",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.3774
+  },
+  {
+   "task": "task_087",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.5057
+  },
+  {
+   "task": "task_087",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.6191
+  },
+  {
+   "task": "task_091",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.8386
+  },
+  {
+   "task": "task_097",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.3962
+  },
+  {
+   "task": "task_097",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.8019
+  },
+  {
+   "task": "task_101",
+   "agent": "ours",
+   "solved": false,
+   "usd": 0.1504
+  },
+  {
+   "task": "task_101",
+   "agent": "stock",
+   "solved": false,
+   "usd": 0.3528
+  }
+ ]
+}
