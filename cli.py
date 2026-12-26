@@ -2,10 +2,12 @@
 import argparse
 import subprocess
 import sys
+import textwrap
 
 from agents.approval_queue import ReviewDecision, approval_queue
 from eval.replay import ReplayDebugger
 from main import continue_run, resume_run, run_orchestration_pipeline
+from rag.workspace import open_workspace
 from runtime.doctor import run_check
 
 DB = "orchestrator_state.db"
@@ -19,8 +21,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="Run a task")
     run.add_argument("task")
+    run.add_argument("--docs", metavar="FOLDER", help="Answer from the documents in this folder, with citations")
+    run.add_argument("--mode", choices=["auto", "team", "solo"], default="auto",
+                     help="auto uses one agent unless the work splits into parallel parts")
     run.add_argument("--thread-id")
     run.add_argument("--approve-plan", action="store_true", help="Pause for your approval before any work starts")
+
+    find = commands.add_parser("search", help="Search a folder of documents. Free: no model is called")
+    find.add_argument("folder")
+    find.add_argument("query")
+    find.add_argument("-k", type=int, default=5)
 
     carry_on = commands.add_parser("continue", help="Carry on after a budget stop, an outage or a crash")
     carry_on.add_argument("thread_id")
@@ -51,7 +61,11 @@ def main(argv=None) -> int:
         return run_check()
     if args.command == "run":
         result = run_orchestration_pipeline(args.task, thread_id=args.thread_id, max_usd=args.max_usd,
-                                            require_human_approval=args.approve_plan)
+                                            require_human_approval=args.approve_plan, workspace=args.docs,
+                                            mode=args.mode)
+    elif args.command == "search":
+        for number, hit in enumerate(open_workspace(args.folder).search([args.query], k=args.k), 1):
+            print(f"{number}. {hit.chunk.header}  ({hit.chunk.doc_id})\n{textwrap.indent(hit.chunk.text.strip(), '   ')}\n")
     elif args.command == "continue":
         result = continue_run(args.thread_id, max_usd=args.max_usd)
     elif args.command == "decide":

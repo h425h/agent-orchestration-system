@@ -24,7 +24,10 @@ class Chunk:
 
     @property
     def header(self) -> str:
-        return f"{self.title} > {self.section}" if self.section and self.section != self.title else self.title
+        if not self.section:
+            return self.title
+        repeated = self.section == self.title or self.section.startswith(f"{self.title} > ")
+        return self.section if repeated else f"{self.title} > {self.section}"
 
     @property
     def index_text(self) -> str:

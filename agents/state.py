@@ -8,8 +8,8 @@ class Subtask(BaseModel):
     """Represents an atomic subtask within the execution plan."""
     id: str = Field(description="Unique identifier for the subtask, e.g. 'task_1'")
     description: str = Field(description="Actionable goal of this subtask")
-    specialist: Literal["researcher", "coder", "writer"] = Field(
-        description="Assigned specialist: must be 'researcher', 'coder', or 'writer'"
+    specialist: Literal["researcher", "coder", "writer", "analyst"] = Field(
+        description="Assigned specialist: 'researcher', 'coder', 'writer' or 'analyst'"
     )
     dependencies: List[str] = Field(
         default_factory=list,
@@ -76,6 +76,8 @@ class AgentState(TypedDict, total=False):
     """The shared state flowing through the graph. Everything in it is plain JSON."""
     task: str
     require_human_approval: bool
+    workspace: Optional[str]         # folder of documents the analyst may search
+    mode: str                        # auto | team | solo
     plan: Optional[Dict[str, Any]]
     plan_feedback: Optional[str]     # a person rejected the plan and said why
     replans: int
@@ -94,6 +96,27 @@ def approved(state: AgentState) -> Dict[str, dict]:
     return {i: r for i, r in (state.get("results") or {}).items() if r["status"] == "approved"}
 
 
-def initial_state(task: str, require_human_approval: bool = False) -> AgentState:
-    return {"task": task, "require_human_approval": require_human_approval, "plan": None, "plan_feedback": None,
-            "replans": 0, "results": {}, "final_output": None, "status": None}
+def initial_state(task: str, require_human_approval: bool = False, workspace: Optional[str] = None,
+                  mode: str = "auto") -> AgentState:
+    return {"task": task, "require_human_approval": require_human_approval, "workspace": workspace, "mode": mode,
+            "plan": None, "plan_feedback": None, "replans": 0, "results": {}, "final_output": None, "status": None}
+
+
+def solo_plan(task: str) -> ExecutionPlan:
+    return ExecutionPlan(reasoning="One agent answers the whole question.", estimated_complexity="low",
+                         confidence=1.0, subtasks=[Subtask(id="answer", description=task, specialist="analyst")])
+
+
+def simplify(plan: ExecutionPlan, task: str) -> ExecutionPlan:
+    """
+    Use one agent unless the plan has document work that can really run side by side.
+
+    A chain of analysts gains nothing over one analyst with the same tools, and pays for it: every
+    handoff loses context and adds a review. At equal token budgets, published comparisons find one
+    agent as good or better on such tasks (Tran and Kiela 2026; Kim et al. 2025).
+    """
+    kinds = {t.id: t.specialist for t in plan.subtasks}
+    if not set(kinds.values()) <= {"analyst", "writer"} or "analyst" not in kinds.values():
+        return plan
+    widest = max(sum(kinds[i] == "analyst" for i in wave) for wave in waves(plan.subtasks))
+    return plan if widest >= 2 else solo_plan(task).model_copy(update={"confidence": plan.confidence})

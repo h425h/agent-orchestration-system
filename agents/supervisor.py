@@ -2,16 +2,17 @@
 import json
 
 from agents.bedrock_llm import llm
-from agents.state import AgentState, ExecutionPlan
+from agents.state import AgentState, ExecutionPlan, simplify, solo_plan
 from memory.semantic_store import semantic_memory
 
 SUPERVISOR_SYSTEM_PROMPT = """You are an expert AI Supervisor and Project Manager in an autonomous multi-agent system.
 Your job is to decompose complex user tasks into a structured, dependency-aware execution plan.
 
-You assign subtasks to one of three specialists:
+You assign subtasks to these specialists:
 1. 'researcher': Information retrieval, web search, factual lookup.
 2. 'coder': Code generation, sandboxed execution, simulation, data transformation.
 3. 'writer': Synthesis, formatting, deliverable collation, executive summaries.
+4. 'analyst': Answers questions from the user's own documents, with checked citations. Available ONLY when the task says a document folder is attached. It searches and calculates by itself, so give it a question, not steps.
 
 You must respond ONLY with a raw JSON object conforming to the following structure:
 {
@@ -22,7 +23,7 @@ You must respond ONLY with a raw JSON object conforming to the following structu
     {
       "id": "task_1",
       "description": "Actionable instructions for specialist",
-      "specialist": "researcher|coder|writer",
+      "specialist": "researcher|coder|writer|analyst",
       "dependencies": []
     }
   ]
@@ -86,6 +87,8 @@ def supervisor_planner(state: AgentState) -> dict:
     rejected the last plan, the new one must address what they said.
     """
     user_task = state["task"]
+    if state.get("mode") == "solo":
+        return {"plan": solo_plan(user_task).model_dump(), "plan_feedback": None}
 
     # #1. Retrieve relevant memories from ChromaDB
     recalled_memories = semantic_memory.recall_similar_memories(user_task, limit=2)
@@ -100,8 +103,14 @@ def supervisor_planner(state: AgentState) -> dict:
         memory_context_str = "\n\n".join(formatted)
 
     # #2. Construct prompt injecting past experiences into planning
+    # The planner is told that documents exist, never what they say. It runs before anything untrusted
+    # is read, so text inside a document cannot change the plan.
+    documents = ("\nA document folder is attached. Use 'analyst' for anything the documents may answer: one "
+                 "subtask for each question that can be answered on its own, then a 'writer' if they must be combined."
+                 if state.get("workspace") else "\nNo document folder is attached. Do not use 'analyst'.")
     prompt = f"""USER TASK TO PLAN:
 {user_task}
+{documents}
 
 RELEVANT PAST MEMORIES & RETRIEVED KNOWLEDGE:
 {memory_context_str}
@@ -127,8 +136,11 @@ Decompose this task into an optimal execution plan, leveraging insights from pas
         )
         try:
             plan = parse_plan(response_text)
+            if not state.get("workspace") and any(t.specialist == "analyst" for t in plan.subtasks):
+                raise ValueError("'analyst' needs a document folder, and none is attached")
             break
         except (ValueError, TypeError) as exc:
+            plan = None
             last_error = str(exc)[:500]
 
     if plan is None:
@@ -136,4 +148,6 @@ Decompose this task into an optimal execution plan, leveraging insights from pas
             f"Supervisor failed to produce a valid plan after {MAX_PLAN_ATTEMPTS} attempts: {last_error}"
         )
 
+    if state.get("mode", "auto") == "auto":
+        plan = simplify(plan, user_task)
     return {"plan": plan.model_dump(), "plan_feedback": None}
