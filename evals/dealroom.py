@@ -5,8 +5,11 @@ Each seed builds a different company: its documents, the traps in them, and ques
 follow from the facts used to write the documents. A model cannot know any of it beforehand, and
 code can grade every answer. The documents are written from templates, so they are tidier than real ones.
 """
+import json
 import random
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from rag.chunking import Document
@@ -241,3 +244,19 @@ def rooms(split: str) -> List[Room]:
 
 def find(room: Room, name: str) -> Optional[Document]:
     return next((d for d in room.documents if d.doc_id == name), None)
+
+
+def write(room: Room, folder: Path) -> None:
+    """Save a room as ordinary files, in the layout that rag/workspace.py reads."""
+    folder.mkdir(parents=True, exist_ok=True)
+    described = {}
+    for document in room.documents:
+        (folder / document.doc_id).write_text(document.text + "\n", encoding="utf-8")
+        described[document.doc_id] = {"title": document.title, "date": document.metadata["date"]}
+    described["investor-deck.md"]["supersedes"] = "investor-deck-2025.md"
+    (folder / "workspace.json").write_text(json.dumps({"documents": dict(sorted(described.items()))}, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    # python -m evals.dealroom examples/dataroom
+    write(build(1), Path(sys.argv[1]))
