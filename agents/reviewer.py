@@ -30,6 +30,15 @@ Do NOT include markdown fences. Return pure JSON only.
 
 
 def reviewer_node(state: AgentState) -> dict:
+    tool_error = (state.get("candidate_subtask") or {}).get("tool_error")
+    if tool_error:
+        # A failed tool is a fact, not a judgement call. No model gets to approve it.
+        return {
+            "reviewer_verdict": "rejected",
+            "reviewer_feedback": f"The tool failed: {tool_error[:500]}",
+            "reviewer_score": 0.0,
+        }
+
     latest_output = state.get("current_specialist_output", "")
     current_task_id = state.get("current_subtask_id", "")
 
