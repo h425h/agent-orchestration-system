@@ -23,7 +23,7 @@ def render_trace_explorer():
     # TAB 1: Trace Explorer (Subtask 14)
     # -------------------------------------------------------------
     with tab_traces:
-        trace_ids = list(tracer._spans.keys())
+        trace_ids = tracer.trace_ids()
         if not trace_ids:
             st.info("No traces in this session yet. Traces are recorded by runs that this process started.")
         else:

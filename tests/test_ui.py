@@ -13,7 +13,6 @@ APP = str(Path(__file__).parents[1] / "ui" / "app.py")
 def test_approving_in_the_dashboard_finishes_the_run(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     install(monkeypatch, FakeLLM([plan(step("t1"), confidence=0.3)]))
-    monkeypatch.setattr(main.semantic_memory, "distill_and_store", lambda *a, **k: {})
     main.run_orchestration_pipeline("Summarise X", thread_id="ui-1")
     assert os.path.exists("orchestrator_state.db")
 

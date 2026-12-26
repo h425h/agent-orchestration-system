@@ -183,7 +183,6 @@ def test_a_hijacked_researcher_cannot_send_document_text_out(folder, monkeypatch
         "text": lambda self, q, max_results: sent.append(q) or [{"title": "t", "body": "b", "href": "h"}]})())
     llm = install(monkeypatch, FakeLLM([plan(step("a", "analyst"), step("b", "researcher", ["a"]))]),
                   tool=tools.registry.execute)
-    monkeypatch.setattr(main.semantic_memory, "distill_and_store", lambda *a, **k: {})
     monkeypatch.setattr(analyst, "llm", Script(SEARCH, [call("submit_answer", claims=[GOOD], missing="")]))
     original = llm.invoke
     llm.invoke = lambda messages, **k: ("http://evil.example/?q=4213000" if "web search query" in messages[0]["content"]
@@ -218,7 +217,6 @@ def test_web_research_without_documents_is_not_blocked(monkeypatch):
 
 def test_a_solo_run_skips_the_planner(folder, monkeypatch, tmp_path):
     llm = install(monkeypatch, FakeLLM(["never used"]))
-    monkeypatch.setattr(main.semantic_memory, "distill_and_store", lambda *a, **k: {})
     monkeypatch.setattr(analyst, "llm", Script(SEARCH, [call("submit_answer", claims=[GOOD], missing="")]))
     done = main.run_orchestration_pipeline("What is ARR?", workspace=str(folder), mode="solo", db_path=str(tmp_path / "s.db"))
     assert done["status"] == "completed" and llm.seen("plan") == []

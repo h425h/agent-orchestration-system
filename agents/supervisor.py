@@ -98,7 +98,7 @@ def supervisor_planner(state: AgentState) -> dict:
         formatted = []
         for idx, mem in enumerate(recalled_memories, 1):
             formatted.append(
-                f"[Past Experience #{idx} (Memory ID: {mem['id']})]:\n{mem['content']}"
+                f"[Past Experience #{idx} (similarity {mem['similarity']})]:\n{mem['content']}"
             )
         memory_context_str = "\n\n".join(formatted)
 

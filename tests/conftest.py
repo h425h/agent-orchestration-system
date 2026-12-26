@@ -15,39 +15,6 @@ os.environ.pop("LLM_CACHE", None)
 # Singletons create orchestrator_chroma/ and *.db files relative to the cwd.
 os.chdir(tempfile.mkdtemp(prefix="orchestrator_tests_"))
 
-import hashlib
-
-import chromadb
-from chromadb.utils import embedding_functions
-
-
-class _FakeEmbedding(chromadb.EmbeddingFunction):
-    """Deterministic 16-d embedding so tests never download the default ONNX model."""
-
-    def __init__(self):
-        pass
-
-    def __call__(self, input):
-        vectors = []
-        for text in input:
-            digest = hashlib.sha256(text.encode()).digest()
-            vectors.append([b / 255.0 for b in digest[:16]])
-        return vectors
-
-    @staticmethod
-    def name() -> str:
-        return "fake-test-embedding"
-
-    def get_config(self):
-        return {}
-
-    @staticmethod
-    def build_from_config(config):
-        return _FakeEmbedding()
-
-
-embedding_functions.DefaultEmbeddingFunction = _FakeEmbedding
-
 import socket
 
 import pytest
