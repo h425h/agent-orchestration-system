@@ -95,6 +95,13 @@ Code cannot see the last two, so a reviewer model is asked to look for them. How
 
 **Not measured yet: whether the agents answer correctly.** `python -m evals.agents --live` compares one agent, a team and simpler baselines on Bedrock with the same model, and code grades the answers. It needs keys and stops at `--max-usd` (default $1).
 
+**Customer support agent on Sierra's tau-bench** ([method and full results](docs/TAU_BENCH.md)). A simulated customer, real tool
+calls, and a score based on the final database:
+
+- The code guards allowed all 853 correct actions in the benchmark and caught 2,310 of 2,329 planted mistakes.
+- In a first live pilot on Claude Haiku 4.5, our agent and tau-bench's own agent each solved 1 of 7 unseen tasks. That is too
+  few to show a difference, and no improvement is claimed.
+
 ## Known limits
 
 - Questions that share no words with the document are the weak spot: 46% on the Python test set, against 88% to 100% for the other kinds. The analyst is told to search with several phrasings, which should help, and this is not measured yet.
@@ -104,6 +111,8 @@ Code cannot see the last two, so a reviewer model is asked to look for them. How
 - Scanned PDFs need OCR first. Vectors are compared exactly, which suits up to about 100,000 passages.
 
 ## Layout
+
+The customer support agent is in `support/`, and its benchmark bridge in `evals/tau_bench.py`.
 
 ```
 agents/    graph, specialists, reviewer, approvals, the Bedrock client

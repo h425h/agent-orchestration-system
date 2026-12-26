@@ -27,6 +27,23 @@ jobs:
       - run: pytest -q
       - run: python -m evals.checks
       - run: python cli.py search examples/dataroom "notice period to end a customer contract"
+  tau-bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Fetch the banking domain of tau-bench at a fixed version
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/sierra-research/tau2-bench ../tau2-bench
+          cd ../tau2-bench
+          git sparse-checkout set src data/tau2/domains/banking_knowledge data/tau2/user_simulator
+          git checkout -q 9daa383b5fe51615248e320759c86a9e100ba5fa
+      - run: pip install -e "../tau2-bench[knowledge]" -r requirements.txt
+      - run: pytest -q tests/test_tau_bench.py tests/test_support.py
   secrets:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,371 @@
+{
+ "model": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+ "tau2_bench_commit": "9daa383",
+ "date": "2026-12-27",
+ "conversations": [
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "c6fb1af36a",
+   "task": "task_001",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.04277,
+    "customer": 0.02876
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "1/4"
+  },
+  {
+   "set": "practice",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_001",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.0549,
+    "customer": 0.02686
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "0/4"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "c6fb1af36a",
+   "task": "task_010",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.02642,
+    "customer": 0.01614
+   },
+   "blocked_calls": 1,
+   "required_documents_read": "2/2"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "c6fb1af36a",
+   "task": "task_016",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.02903,
+    "customer": 0.01977
+   },
+   "blocked_calls": 2,
+   "required_documents_read": "2/3"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "c6fb1af36a",
+   "task": "task_036",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.04707,
+    "customer": 0.01641
+   },
+   "blocked_calls": 1,
+   "required_documents_read": "0/1"
+  },
+  {
+   "set": "practice",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_016",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.03633,
+    "customer": 0.02661
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "2/3"
+  },
+  {
+   "set": "practice",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_010",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.0543,
+    "customer": 0.0295
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "2/2"
+  },
+  {
+   "set": "practice",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_036",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.10396,
+    "customer": 0.0221
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "1/1"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "15820a2390",
+   "task": "task_001",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.03764,
+    "customer": 0.01609
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "4/4"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "15820a2390",
+   "task": "task_016",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.03306,
+    "customer": 0.02363
+   },
+   "blocked_calls": 2,
+   "required_documents_read": "3/3"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "15820a2390",
+   "task": "task_036",
+   "reward": 1.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.04987,
+    "customer": 0.02141
+   },
+   "blocked_calls": 1,
+   "required_documents_read": "1/1"
+  },
+  {
+   "set": "practice",
+   "agent": "ours",
+   "version": "15820a2390",
+   "task": "task_010",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.03592,
+    "customer": 0.02427
+   },
+   "blocked_calls": 2,
+   "required_documents_read": "2/2"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_005",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.01721,
+    "agent": 0.01255
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "0/1"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_012",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.00744,
+    "agent": 0.04303
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "0/1"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_012",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.01503,
+    "agent": 0.04856
+   },
+   "blocked_calls": 1,
+   "required_documents_read": "0/1"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_005",
+   "reward": 1.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.03643,
+    "agent": 0.05183
+   },
+   "blocked_calls": 3,
+   "required_documents_read": "1/1"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_017",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.01661,
+    "agent": 0.02541
+   },
+   "blocked_calls": 2,
+   "required_documents_read": "3/4"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_017",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.03094,
+    "agent": 0.05997
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "3/4"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_032",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.01173,
+    "agent": 0.01221
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "1/1"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_032",
+   "reward": 1.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.02073,
+    "agent": 0.02619
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "1/1"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_046",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.0222,
+    "agent": 0.05223
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "2/3"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_058",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.01818,
+    "agent": 0.15004
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "2/5"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_058",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "customer": 0.02357,
+    "agent": 0.11012
+   },
+   "blocked_calls": 2,
+   "required_documents_read": "4/5"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_046",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.06535,
+    "customer": 0.02942
+   },
+   "blocked_calls": 1,
+   "required_documents_read": "2/3"
+  },
+  {
+   "set": "unseen",
+   "agent": "ours",
+   "version": "98971019fd",
+   "task": "task_100",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.06322,
+    "customer": 0.01985
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "6/12"
+  },
+  {
+   "set": "unseen",
+   "agent": "stock",
+   "version": "aec3b2bec9",
+   "task": "task_100",
+   "reward": 0.0,
+   "ended": "user_stop",
+   "usd": {
+    "agent": 0.03451,
+    "customer": 0.02038
+   },
+   "blocked_calls": 0,
+   "required_documents_read": "6/12"
+  }
+ ]
+}

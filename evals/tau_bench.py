@@ -213,6 +213,8 @@ def load_rows(path: Path) -> List[Dict[str, Any]]:
 def summary(rows: List[Dict[str, Any]]) -> str:
     """Per agent: tasks solved with a 95% interval, solved every time, cost, and cost per solved task."""
     from evals.stats import wilson
+    scored = {(r["agent"], r["task"], r["trial"]) for r in rows if "not_scored" not in r}
+    rows = [r for r in rows if "not_scored" not in r or (r["agent"], r["task"], r["trial"]) not in scored]
     lines = ["| Agent | Solved | 95% interval | Solved in every trial | Cost per conversation | Cost per solved task |",
              "|---|---|---|---|---|---|"]
     for agent in dict.fromkeys(r["agent"] for r in rows):

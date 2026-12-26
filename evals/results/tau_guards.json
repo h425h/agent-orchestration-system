@@ -1,0 +1,30 @@
+{
+  "correct_actions": 853,
+  "wrongly_blocked": [],
+  "mistakes": {
+    "customer gave one detail only": {
+      "planted": 81,
+      "caught": 80
+    },
+    "wrong detail in the verification record": {
+      "planted": 405,
+      "caught": 396
+    },
+    "customer not verified": {
+      "planted": 454,
+      "caught": 454
+    },
+    "misremembered tool name": {
+      "planted": 751,
+      "caught": 751
+    },
+    "invented id": {
+      "planted": 638,
+      "caught": 629
+    },
+    "wrong amount (not covered)": {
+      "planted": 148,
+      "caught": 0
+    }
+  }
+}
