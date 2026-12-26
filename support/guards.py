@@ -129,17 +129,6 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     return None
 
 
-def tool_of(call: Dict[str, Any]) -> str:
-    given = call.get("input") or {}
-    return str(given.get("agent_tool_name") or given.get("discoverable_tool_name") or call["name"])
-
-
-def changes_records(call: Dict[str, Any]) -> bool:
-    """Lookups and transfers can be repeated or ignored. These cannot."""
-    name, tool = call["name"], tool_of(call)
-    return name in (GIVE, "change_user_email") or (name == CALL and not tool.startswith("get_") and "transfer" not in tool)
-
-
 def question(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     """Something to think about once before handing over. The same call goes through the second time."""
     if call["name"] != HAND_OVER or HAND_OVER in case.questioned:

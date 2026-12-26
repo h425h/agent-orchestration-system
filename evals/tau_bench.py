@@ -30,13 +30,13 @@ from runtime.context import Budget, BudgetExceeded, Paused, RunContext, role_sco
 from runtime.spend import LifetimeCapReached
 from support.agent import Conversation, SupportAgent, greet, readable
 from support.knowledge import Knowledge
-from support.specialists import Comparer, Reviewer
+from support.specialists import Comparer
 
 DOMAIN = "banking_knowledge"
 PROVIDER = "metered"
 FAMILIES = ("business checking accounts", "business credit cards", "business savings accounts", "buy now pay later",
             "checking accounts", "credit cards", "savings accounts")
-AGENTS = ("stock", "ours", "ours-no-specialists", "ours-no-guards")
+AGENTS = ("stock", "ours", "ours-no-comparer", "ours-no-guards")
 MAX_USD = 3.00  # per conversation; running out counts as a failed task
 
 
@@ -125,7 +125,7 @@ def bank_setup() -> tuple:
     return to_specs([t.openai_schema for t in bank.get_tools()]), bank.get_policy()
 
 
-def register_agents(model: BedrockLLM) -> None:
+def register_agents(model: BedrockLLM, specialist: Optional[BedrockLLM] = None) -> None:
     from tau2.agent.base_agent import HalfDuplexAgent
     from tau2.data_model.message import AssistantMessage, MultiToolMessage, ToolCall, ToolMessage
     from tau2.registry import registry
@@ -133,11 +133,11 @@ def register_agents(model: BedrockLLM) -> None:
     knowledge = Knowledge(bank_documents())
 
     class Bridge(HalfDuplexAgent[Conversation]):
-        def __init__(self, tools, domain_policy, specialists: bool, guards: bool):
+        def __init__(self, tools, domain_policy, comparer: bool, guards: bool):
             super().__init__(tools=tools, domain_policy=domain_policy)
             self._agent = SupportAgent(model, to_specs([t.openai_schema for t in tools]), domain_policy,
-                                       knowledge, guards, comparer=Comparer(model, knowledge) if specialists else None,
-                                       reviewer=Reviewer(model, knowledge) if specialists else None)
+                                       knowledge, guards,
+                                       comparer=Comparer(specialist or model, knowledge) if comparer else None)
 
         def get_init_state(self, message_history=None) -> Conversation:
             talk = Conversation()
@@ -156,9 +156,9 @@ def register_agents(model: BedrockLLM) -> None:
             calls = [ToolCall(id=c["toolUseId"], name=c["name"], arguments=c.get("input") or {}) for c in turn.calls]
             return AssistantMessage(role="assistant", content=turn.text or None, tool_calls=calls or None), state
 
-    for name, specialists, guards in (("ours", True, True), ("ours-no-specialists", False, True), ("ours-no-guards", True, False)):
-        def build(tools, domain_policy, specialists=specialists, guards=guards, **kwargs):
-            return Bridge(tools, domain_policy, specialists, guards)
+    for name, comparer, guards in (("ours", True, True), ("ours-no-comparer", False, True), ("ours-no-guards", True, False)):
+        def build(tools, domain_policy, comparer=comparer, guards=guards, **kwargs):
+            return Bridge(tools, domain_policy, comparer, guards)
         registry._agent_factories.pop(name, None)  # registering twice is an error there; here the last model wins
         registry.register_agent_factory(build, name)
 
@@ -211,7 +211,6 @@ def run_one(agent: str, task, trial: int, model: BedrockLLM, max_usd: float = MA
     talk = _here.talk
     if talk:
         row["searches"], row["blocked"], row["transcript"] = talk.searches, talk.case.blocked, readable(talk)
-        row["objections"] = talk.objections
     row["usd"] = {role: round(sum((c.cost_usd or 0) + c.replayed_usd for c in run.calls if c.role == role), 5) for role in {c.role for c in run.calls}}
     row["calls"], row["seconds"] = len(run.calls), round(time.time() - started, 1)
     return row
@@ -272,7 +271,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--tasks", nargs="+", required=True, help="task numbers such as 001 036, or practice, or unseen")
     parser.add_argument("--model", default=MODEL_FAST, help="model for the agent")
     parser.add_argument("--customer-model", default="", help="model for the simulated customer; the agent's model if not given")
-    parser.add_argument("--thinking", action="store_true", help="let the agent reason before it answers (both agents)")
+    parser.add_argument("--thinking", action="store_true", help="let the agent think before every reply (both agents). Our comparer always does")
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--stop-after", type=float, default=float("inf"), help="pause after this many seconds")
@@ -294,7 +293,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     customer_id = args.customer_model or args.model
     model, customer = BedrockLLM(args.model, pause_at=deadline, thinking=args.thinking), BedrockLLM(customer_id, pause_at=deadline)
     install_provider(model, customer)
-    register_agents(model)
+    register_agents(model, BedrockLLM(args.model, pause_at=deadline, thinking=True))
 
     done = {(r["agent"], r["task"], r["trial"], r["version"]) for r in load_rows(path) if "not_scored" not in r}
     wanted = [(agent, task, trial) for trial in range(args.trials) for task in tasks for agent in args.agent
