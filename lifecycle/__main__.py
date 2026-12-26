@@ -1,6 +1,7 @@
 """
 Operate the support agent's releases.
 
+    python -m lifecycle review                     read recorded conversations and turn mistakes into tests
     python -m lifecycle cases                      list the regression tests and why each exists
     python -m lifecycle release --note "..."       snapshot the agent as it is now
     python -m lifecycle test <release>             run the regression tests on Bedrock (a few cents)
@@ -51,6 +52,7 @@ def main(argv=None) -> int:
     parser.add_argument("--folder", default="releases")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("cases")
+    commands.add_parser("review").add_argument("--port", type=int, default=8765)
     commands.add_parser("status")
     commands.add_parser("rollback")
     commands.add_parser("release").add_argument("--note", required=True)
@@ -66,6 +68,11 @@ def main(argv=None) -> int:
         if args.command == "cases":
             for case in cases.load():
                 print(f"{case.case_id}\n    {case.why}\n    from {case.source}")
+        elif args.command == "review":
+            from lifecycle.review_server import server
+            with server(args.port) as running:
+                print(f"Open http://127.0.0.1:{args.port} (Ctrl+C to stop)")
+                running.serve_forever()
         elif args.command == "status":
             print(f"live: {registry.live() or 'nothing yet'}\nhistory: {' -> '.join(registry.history()) or '-'}")
         elif args.command == "rollback":
@@ -87,7 +94,9 @@ def main(argv=None) -> int:
                 return 1
             registry.activate(args.release)
             print(f"live: {args.release}")
-    except ReleaseError as problem:
+    except KeyboardInterrupt:
+        return 0
+    except (ReleaseError, FileNotFoundError) as problem:
         print(problem, file=sys.stderr)
         return 2
     return 0

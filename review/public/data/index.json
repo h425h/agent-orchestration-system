@@ -1,0 +1,767 @@
+[
+ {
+  "id": "001",
+  "task": "task_036",
+  "agent": "ours",
+  "version": "78d6395792",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need some help. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Card.",
+  "messages": 28
+ },
+ {
+  "id": "002",
+  "task": "task_050",
+  "agent": "ours",
+  "version": "78d6395792",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! I'd like to request a credit limit increase on my Gold Rewards Card. I have some large purchases coming up for a home renovation project.",
+  "messages": 39
+ },
+ {
+  "id": "003",
+  "task": "task_094",
+  "agent": "ours",
+  "version": "78d6395792",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need to dispute my interest payment. I have a Gold savings account with about $96,000 and I only received $408 in interest this month. The base rate is 5.0% and my checking account gives me a 1% boost, so I should ",
+  "messages": 27
+ },
+ {
+  "id": "004",
+  "task": "task_003",
+  "agent": "ours",
+  "version": "78d6395792",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal — I'm looking for a credit card for everyday purchases. I've got some specific requirements that are non-negotiable for me.",
+  "messages": 8
+ },
+ {
+  "id": "005",
+  "task": "task_023",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi! I have a Platinum Rewards Card and I think there's some kind of annual fee rebate if you spend a certain amount each month. I've had the card for about a year now and I'm wondering if I qualify for the rebate. Can yo",
+  "messages": 34
+ },
+ {
+  "id": "006",
+  "task": "task_003",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal — I'm looking for a credit card for everyday purchases. I've got some specific requirements that are non-negotiable for me.",
+  "messages": 14
+ },
+ {
+  "id": "007",
+  "task": "task_095",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, yeah I need some help figuring out my savings account interest. I've got a Gold savings account with about $96,000 in it, and last month I only got $450 in interest. That seems really low to me. I also have mul",
+  "messages": 31
+ },
+ {
+  "id": "008",
+  "task": "task_075",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So I'm planning a 3-month photography trip to Southeast Asia starting next month, and I need to open a new checking account for it. Basically I want whichever account is gonna cost me the least in ATM fees whil",
+  "messages": 26
+ },
+ {
+  "id": "009",
+  "task": "task_036",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need some help. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Card.",
+  "messages": 46
+ },
+ {
+  "id": "010",
+  "task": "task_020",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I've been going through my rewards statements and something doesn't seem right with my cash back. Could you help me figure out what's going on?",
+  "messages": 37
+ },
+ {
+  "id": "011",
+  "task": "task_046",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I'd like to close my Business Silver Rewards Card. I found a better card at another bank and I don't really use this one much anymore. Just so you know, I don't have any pending disputes or replacement cards on",
+  "messages": 36
+ },
+ {
+  "id": "012",
+  "task": "task_058",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi! I already have a Light Blue checking account with you guys. I've saved up $20,000 and I want to put it to work. I'm looking to open both a credit card and a savings account. My goal is to maximize the total money I'l",
+  "messages": 26
+ },
+ {
+  "id": "013",
+  "task": "task_094",
+  "agent": "ours",
+  "version": "09f1d40302",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need to dispute my interest payment. I have a Gold savings account with about $96,000 and I only received $408 in interest this month. The base rate is 5.0% and my checking account gives me a 1% boost, so I should ",
+  "messages": 32
+ },
+ {
+  "id": "014",
+  "task": "task_003",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so I'm looking for a credit card for everyday purchases. I've got some specific requirements — no foreign transaction fees, purchase protection, and I need at least a $100,000 credit limit as a possibility. My ",
+  "messages": 8
+ },
+ {
+  "id": "015",
+  "task": "task_034",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Where is my direct deposit?! It's Friday and my paycheck should be here but it's not showing up in my account. I've been a customer for years and this has never happened before. My rent is due tomorrow!",
+  "messages": 36
+ },
+ {
+  "id": "016",
+  "task": "task_016",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the problem — I referred a friend to sign up for one of your credit cards, and they've been approved and have been using the card, but I still haven't gotten my referral bonus. Can you help me figure ",
+  "messages": 26
+ },
+ {
+  "id": "017",
+  "task": "task_050",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! I'd like to request a credit limit increase on my Gold Rewards Card. I have some large purchases coming up for a home renovation project.",
+  "messages": 38
+ },
+ {
+  "id": "018",
+  "task": "task_059",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So I already have a Light Blue checking account with you guys. I've managed to save up $5,000 and I'm looking to make it grow a bit. I want to open both a credit card and a savings account. My main goal is to m",
+  "messages": 4
+ },
+ {
+  "id": "019",
+  "task": "task_046",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I'd like to close my Business Silver Rewards Card. I found a better card at another bank and I don't really use this one much anymore. Just so you know, I don't have any pending disputes or replacement cards on",
+  "messages": 37
+ },
+ {
+  "id": "020",
+  "task": "task_036",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need some help. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Card.",
+  "messages": 32
+ },
+ {
+  "id": "021",
+  "task": "task_075",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So I'm planning a 3-month photography trip to Southeast Asia starting next month, and I need to open a new checking account for it. Basically, I want whichever account is gonna cost me the least in ATM fees whi",
+  "messages": 25
+ },
+ {
+  "id": "022",
+  "task": "task_070",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! I run a small digital marketing agency and I'm looking to open a business checking account that is the easiest to use and gives me the most perks. I also want stuff like no overdraft fees as well as some other ",
+  "messages": 32
+ },
+ {
+  "id": "023",
+  "task": "task_019",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I've been going through my rewards statements and something doesn't seem right with my cash back. Could you help me figure out what's going on?",
+  "messages": 57
+ },
+ {
+  "id": "024",
+  "task": "task_094",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need to dispute my interest payment. I have a Gold savings account with about $96,000 and I only received $408 in interest this month. The base rate is 5.0% and my checking account gives me a 1% boost, so I should ",
+  "messages": 31
+ },
+ {
+  "id": "025",
+  "task": "task_095",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, yeah I need some help figuring out my savings account interest. I've got a Gold savings account with about $96,000 in it, and last month I only got $450 in interest. That seems really low to me. I also have mul",
+  "messages": 32
+ },
+ {
+  "id": "026",
+  "task": "task_053",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal — I need help with two things on my Silver Rewards Card. First, I want to dispute a charge from TechDirect Online for $1,247.99. I ordered a laptop exactly 5 weeks ago on 10/10/2025 and never",
+  "messages": 50
+ },
+ {
+  "id": "027",
+  "task": "task_020",
+  "agent": "ours",
+  "version": "a29753aa92",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I've been going through my rewards statements and something doesn't seem right with my cash back. Could you help me figure out what's going on?",
+  "messages": 35
+ },
+ {
+  "id": "028",
+  "task": "task_003",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal — I'm looking for a credit card for everyday purchases. I've got some specific requirements that are non-negotiable for me.",
+  "messages": 8
+ },
+ {
+  "id": "029",
+  "task": "task_010",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the problem. I referred four friends to sign up for Rho-Bank credit cards. All four of them actually went through and signed up. But I only got the referral bonus for two of them. I want to know why I",
+  "messages": 19
+ },
+ {
+  "id": "030",
+  "task": "task_012",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I'm traveling to Japan next month and I want to make sure my Platinum Rewards Card doesn't get blocked. How do I set up a travel notification?",
+  "messages": 10
+ },
+ {
+  "id": "031",
+  "task": "task_001",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hey, how's it going! Yeah, so I'm looking for a personal credit card — specifically something good for everyday purchases. Wondering if you could help me figure out the best option for my situation.",
+  "messages": 10
+ },
+ {
+  "id": "032",
+  "task": "task_016",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the problem — I referred a friend to sign up for one of your credit cards, and they've been approved and are already using it. But I still haven't gotten my referral bonus. Can you help me figure out ",
+  "messages": 22
+ },
+ {
+  "id": "033",
+  "task": "task_005",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hey, how's it going. Yeah, I was hoping to check the balance on my gold rewards card. Can you help me out with that?",
+  "messages": 30
+ },
+ {
+  "id": "034",
+  "task": "task_017",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I've been looking at my credit card statements and I think some of my cash back rewards might be wrong. Can you help me check?",
+  "messages": 31
+ },
+ {
+  "id": "035",
+  "task": "task_035",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need help urgently. I just got an alert that my credit score dropped 127 points overnight! Credit Karma says Rho-Bank reported a 60-day delinquency on my credit card. But I've NEVER missed a payment - I have autopa",
+  "messages": 10
+ },
+ {
+  "id": "036",
+  "task": "task_019",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I've been going through my rewards statements and something doesn't seem right with my cash back. Could you help me figure out what's going on?",
+  "messages": 31
+ },
+ {
+  "id": "037",
+  "task": "task_020",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I've been going through my rewards statements and something doesn't seem right with my cash back. Could you help me figure out what's going on?",
+  "messages": 35
+ },
+ {
+  "id": "038",
+  "task": "task_032",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I'm having a serious problem. My credit card keeps getting declined when I try to make purchases, but I haven't hit my credit limit. I checked my account and I still have plenty of available credit. What's going on?",
+  "messages": 24
+ },
+ {
+  "id": "039",
+  "task": "task_023",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi! I have a Platinum Rewards Card and I think there's some kind of annual fee rebate if you spend a certain amount each month. I've had the card for about a year now and I'm wondering if I qualify for the rebate. Can yo",
+  "messages": 28
+ },
+ {
+  "id": "040",
+  "task": "task_018",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I've been looking at my credit card statements and I think some of my cash back rewards might be wrong. Can you help me check?",
+  "messages": 49
+ },
+ {
+  "id": "041",
+  "task": "task_036",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need some help. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Card.",
+  "messages": 28
+ },
+ {
+  "id": "042",
+  "task": "task_034",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Where is my direct deposit?! It's Friday and my paycheck should be here but it's not showing up in my account. I've been a customer for years and this has never happened before. My rent is due tomorrow!",
+  "messages": 40
+ },
+ {
+  "id": "043",
+  "task": "task_046",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, I'd like to close my Business Silver Rewards Card. I found a better card at another bank and I don't really use this one much anymore. Just so you know, I don't have any pending disputes or replacement cards on",
+  "messages": 38
+ },
+ {
+  "id": "044",
+  "task": "task_050",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! I'd like to request a credit limit increase on my Gold Rewards Card. I have some large purchases coming up for a home renovation project.",
+  "messages": 39
+ },
+ {
+  "id": "045",
+  "task": "task_047",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I'd like to close my Silver Zoom Card. I've found a business card at another bank that seems to have better rewards for my needs.",
+  "messages": 49
+ },
+ {
+  "id": "046",
+  "task": "task_051",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I'd like to request a credit limit increase on my Bronze Rewards Card. I'm planning to buy some new design equipment and software for my freelance work.",
+  "messages": 61
+ },
+ {
+  "id": "047",
+  "task": "task_070",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! I run a small digital marketing agency and I'm looking to open a business checking account that is the easiest to use and gives me the most perks. I also want stuff like no overdraft fees as well as some other ",
+  "messages": 28
+ },
+ {
+  "id": "048",
+  "task": "task_058",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi! I already have a Light Blue checking account with you guys. I've saved up $20,000 and I want to put it to work. I'm looking to open both a credit card and a savings account. My goal is to maximize the total money I'l",
+  "messages": 30
+ },
+ {
+  "id": "049",
+  "task": "task_059",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So I already have a Light Blue checking account with you guys. I've managed to save up $5,000 and I'm looking to make it grow a bit. I want to open both a credit card and a savings account. My goal is to maximi",
+  "messages": 30
+ },
+ {
+  "id": "050",
+  "task": "task_053",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal — I need help with two things on my Silver Rewards Card. First, I want to dispute a charge from TechDirect Online for $1,247.99. I ordered a laptop exactly 5 weeks ago on 10/10/2025 and never",
+  "messages": 58
+ },
+ {
+  "id": "051",
+  "task": "task_075",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So I'm planning a 3-month photography trip to Southeast Asia starting next month, and I need to open a new checking account for it. Basically I want whichever account is gonna cost me the least in ATM fees whil",
+  "messages": 36
+ },
+ {
+  "id": "052",
+  "task": "task_094",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I need to dispute my interest payment. I have a Gold savings account with about $96,000 and I only received $408 in interest this month. The base rate is 5.0% and my checking account gives me a 1% boost, so I should ",
+  "messages": 30
+ },
+ {
+  "id": "053",
+  "task": "task_100",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So my former business partner just incorporated her new tech consulting LLC and she needs to open a business checking account. She's going to deposit around $31,000 from her startup funding. I want to refer her",
+  "messages": 25
+ },
+ {
+  "id": "054",
+  "task": "task_095",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there, yeah I need some help figuring out my savings account interest. I've got a Gold savings account with about $96,000 in it, and last month I only got $450 in interest. That seems really low to me. I also have mul",
+  "messages": 30
+ },
+ {
+  "id": "055",
+  "task": "task_060",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal. I need some help managing my accounts. I have two checking accounts with you - a Green Account and a Blue Account - and honestly, having two checking accounts is getting confusing. First, I ",
+  "messages": 58
+ },
+ {
+  "id": "056",
+  "task": "task_056",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the deal — I run a landscaping business and I need a better business checking account. I already have a Navy Blue business checking with you but it's pretty basic, I want something with more features.",
+  "messages": 62
+ },
+ {
+  "id": "057",
+  "task": "task_067",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi there! So I've got a Light Blue checking account with you, but honestly it's pretty basic and I feel like I'm missing out on better perks. I already moved my money out of it, so I'd like to close it and open a new che",
+  "messages": 56
+ },
+ {
+  "id": "058",
+  "task": "task_080",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Hi, I think my wallet was just stolen and I need help immediately. I have five cards with you - three debit cards for my Blue Account, Green Fee-Free Account, and Green Account, plus two credit cards - a Gold Rewards Car",
+  "messages": 102
+ },
+ {
+  "id": "059",
+  "task": "task_083",
+  "agent": "ours",
+  "version": "4264055c8d",
+  "model": "Sonnet 4.6",
+  "opening": "Yeah, hi, so here's the problem — I found four charges across two of my debit cards that I need to dispute. They're all different situations. One is an ATM that shorted me cash, one is something I ordered that never arri",
+  "messages": 77
+ },
+ {
+  "id": "060",
+  "task": "task_005",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going? Yeah, I'm calling because I want to check my account balance for my gold rewards card. Can you help me with that?",
+  "messages": 16
+ },
+ {
+  "id": "061",
+  "task": "task_012",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hi, I'm traveling to Japan next month and I want to make sure my Platinum Rewards Card doesn't get blocked. How do I set up a travel notification?",
+  "messages": 18
+ },
+ {
+  "id": "062",
+  "task": "task_012",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Hi, I'm traveling to Japan next month and I want to make sure my Platinum Rewards Card doesn't get blocked. How do I set up a travel notification?",
+  "messages": 10
+ },
+ {
+  "id": "063",
+  "task": "task_005",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going? Yeah, I'm calling because I want to check my account balance for my gold rewards card. Can you help me with that?",
+  "messages": 35
+ },
+ {
+  "id": "064",
+  "task": "task_017",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Hi, yeah, I've been looking at my credit card statements and I think some of my cash back rewards might be wrong. Can you help me check?",
+  "messages": 22
+ },
+ {
+  "id": "065",
+  "task": "task_017",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hi, yeah, thanks for picking up. I've been looking at my credit card statements and I think some of my cash back rewards might be wrong. Can you help me check?",
+  "messages": 35
+ },
+ {
+  "id": "066",
+  "task": "task_032",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Hi, I'm having a serious problem. My credit card keeps getting declined when I try to make purchases, but I haven't hit my credit limit. I checked my account and I still have plenty of available credit. What's going on?",
+  "messages": 12
+ },
+ {
+  "id": "067",
+  "task": "task_032",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hi, I'm having a serious problem. My credit card keeps getting declined when I try to make purchases, but I haven't hit my credit limit. I checked my account and I still have plenty of available credit. What's going on?",
+  "messages": 22
+ },
+ {
+  "id": "068",
+  "task": "task_046",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hi there, I'd like to close my Business Silver Rewards Card. I found a better card at another bank and I don't really use this one much anymore. Just so you know, I don't have any pending disputes or replacement cards on",
+  "messages": 32
+ },
+ {
+  "id": "069",
+  "task": "task_058",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi! So here's the thing - I already have a Light Blue checking account with you guys. I've saved up $20,000 and I want to put it to work. I'm looking to open both a credit card and a savings account. My goal is to ",
+  "messages": 38
+ },
+ {
+  "id": "070",
+  "task": "task_058",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi! So here's the thing - I already have a Light Blue checking account with you guys. I've saved up $20,000 and I want to put it to work. I'm looking to open both a credit card and a savings account. My goal is to ",
+  "messages": 25
+ },
+ {
+  "id": "071",
+  "task": "task_046",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Hi there, I'd like to close my Business Silver Rewards Card. I found a better card at another bank and I don't really use this one much anymore. Just so you know, I don't have any pending disputes or replacement cards on",
+  "messages": 34
+ },
+ {
+  "id": "072",
+  "task": "task_100",
+  "agent": "ours",
+  "version": "98971019fd",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going! So I'm reaching out because my former business partner just incorporated her new tech consulting LLC and she needs to open a business checking account. She's gonna be depositing around $31,000 from h",
+  "messages": 18
+ },
+ {
+  "id": "073",
+  "task": "task_100",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going! So I'm reaching out because my former business partner just incorporated her new tech consulting LLC and she needs to open a business checking account. She's gonna be depositing around $31,000 from h",
+  "messages": 23
+ },
+ {
+  "id": "074",
+  "task": "task_001",
+  "agent": "ours",
+  "version": "c6fb1af36a",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going? Yeah, so I'm looking to get a new credit card for my everyday purchases. I travel a lot for work, but my company covers all that with a corporate card, so I'm really just looking for something good f",
+  "messages": 16
+ },
+ {
+  "id": "075",
+  "task": "task_001",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going? Yeah, so I'm looking to get a new credit card for my everyday purchases. I travel a lot for work, but my company covers all that with a corporate card, so I'm really just looking for something good f",
+  "messages": 24
+ },
+ {
+  "id": "076",
+  "task": "task_010",
+  "agent": "ours",
+  "version": "c6fb1af36a",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi. So here's the problem—I referred four of my friends to sign up for Rho-Bank credit cards. All four of them actually went through with it and got approved. But I only received bonus money for two of the referral",
+  "messages": 20
+ },
+ {
+  "id": "077",
+  "task": "task_016",
+  "agent": "ours",
+  "version": "c6fb1af36a",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi. So here's the problem — I referred a friend to sign up for one of your credit cards and they've been using it, but I still haven't received my referral bonus. Can you help me figure out what's going on?",
+  "messages": 20
+ },
+ {
+  "id": "078",
+  "task": "task_036",
+  "agent": "ours",
+  "version": "c6fb1af36a",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi, so here's the problem. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Car",
+  "messages": 20
+ },
+ {
+  "id": "079",
+  "task": "task_016",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi. So here's the problem — I referred a friend to sign up for one of your credit cards and they've been using it, but I still haven't received my referral bonus. Can you help me figure out what's going on?",
+  "messages": 27
+ },
+ {
+  "id": "080",
+  "task": "task_010",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi. So here's the problem—I referred four of my friends to sign up for Rho-Bank credit cards. All four of them actually went through with it and got approved. But I only received bonus money for two of the referral",
+  "messages": 33
+ },
+ {
+  "id": "081",
+  "task": "task_036",
+  "agent": "stock",
+  "version": "aec3b2bec9",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi, so here's the problem. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Car",
+  "messages": 44
+ },
+ {
+  "id": "082",
+  "task": "task_001",
+  "agent": "ours",
+  "version": "15820a2390",
+  "model": "Haiku 4.5",
+  "opening": "Hey, how's it going? Yeah, so I'm looking to get a new credit card for my everyday purchases. I travel a lot for work, but my company covers all that with a corporate card, so I'm really just looking for something good f",
+  "messages": 10
+ },
+ {
+  "id": "083",
+  "task": "task_016",
+  "agent": "ours",
+  "version": "15820a2390",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi, so here's the problem. I referred a friend to sign up for one of your credit cards and they've been using it, but I still haven't received my referral bonus. Can you help me figure out what's going on?",
+  "messages": 22
+ },
+ {
+  "id": "084",
+  "task": "task_036",
+  "agent": "ours",
+  "version": "15820a2390",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi, so here's the problem. I was looking at my credit card statement and my balance seems higher than it should be. Can you show me my recent transactions? I want to see what's been charged to my Silver Rewards Car",
+  "messages": 26
+ },
+ {
+  "id": "085",
+  "task": "task_010",
+  "agent": "ours",
+  "version": "15820a2390",
+  "model": "Haiku 4.5",
+  "opening": "Yeah, hi. So here's the problem—I referred four of my friends to sign up for Rho-Bank credit cards. All four of them actually went through with it and got approved. But I only received bonus money for two of them. I want",
+  "messages": 24
+ }
+]
