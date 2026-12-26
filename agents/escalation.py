@@ -20,6 +20,7 @@ class EscalationReason(str, Enum):
     REPEATED_SUBTASK_FAILURE = "repeated_subtask_failure"
     SENSITIVE_OPERATION = "sensitive_operation"
     LOW_QUALITY_SCORE = "low_quality_score"
+    REVIEWER_UNSURE = "reviewer_unsure"
     USER_REQUESTED = "user_requested"
 
 
@@ -97,39 +98,6 @@ class EscalationPolicy:
                     description=f"Subtask '{subtask.get('id')}' contains sensitive operation '{match.group(0)}' requiring confirmation.",
                     context={"subtask": subtask, "matched": match.group(0)}
                 )
-
-        return None
-
-    @classmethod
-    def check_execution_escalation(cls, state: AgentState) -> Optional[EscalationRequest]:
-        """Evaluates specialist execution, retries, and reviewer scores."""
-        # #1. Retry ceiling reached
-        if state.get("error_count", 0) >= 2 and state.get("reviewer_verdict") == "rejected":
-            return EscalationRequest(
-                subtask_id=state.get("current_subtask_id"),
-                level=ApprovalLevel.TAKE_OVER,
-                reason=EscalationReason.REPEATED_SUBTASK_FAILURE,
-                description=f"Subtask '{state.get('current_subtask_id')}' failed review 2 consecutive times.",
-                context={
-                    "subtask_id": state.get("current_subtask_id"),
-                    "reviewer_feedback": state.get("reviewer_feedback"),
-                    "last_output": state.get("current_specialist_output")
-                }
-            )
-
-        # #2. Reviewer quality score floor
-        reviewer_score = state.get("reviewer_score", 10.0)
-        if reviewer_score is not None and reviewer_score < cls.QUALITY_SCORE_THRESHOLD:
-            return EscalationRequest(
-                subtask_id=state.get("current_subtask_id"),
-                level=ApprovalLevel.APPROVE_ACTION,
-                reason=EscalationReason.LOW_QUALITY_SCORE,
-                description=f"Deliverable quality score ({reviewer_score:.1f}) is below acceptable threshold ({cls.QUALITY_SCORE_THRESHOLD}).",
-                context={
-                    "reviewer_score": reviewer_score,
-                    "reviewer_feedback": state.get("reviewer_feedback")
-                }
-            )
 
         return None
 

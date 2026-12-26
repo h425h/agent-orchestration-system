@@ -1,5 +1,4 @@
 # agents/state.py
-import operator
 from typing import Annotated, Any, Dict, List, Literal, Optional, TypedDict
 
 from pydantic import BaseModel, Field, model_validator
@@ -9,7 +8,6 @@ class Subtask(BaseModel):
     """Represents an atomic subtask within the execution plan."""
     id: str = Field(description="Unique identifier for the subtask, e.g. 'task_1'")
     description: str = Field(description="Actionable goal of this subtask")
-    # Tightly constrained specialist type
     specialist: Literal["researcher", "coder", "writer"] = Field(
         description="Assigned specialist: must be 'researcher', 'coder', or 'writer'"
     )
@@ -17,18 +15,17 @@ class Subtask(BaseModel):
         default_factory=list,
         description="IDs of prerequisite subtasks that must complete first"
     )
-    status: str = Field(default="pending", description="pending, in_progress, completed, failed")
-    result: Optional[str] = Field(default=None, description="Output generated for this subtask")
+
 
 class ExecutionPlan(BaseModel):
     """Structured plan produced by the Supervisor agent."""
     reasoning: str = Field(description="Decomposition logic and high-level strategy")
-    estimated_complexity: str = Field(description="low, medium, or high")
+    estimated_complexity: str = Field(default="medium", description="low, medium, or high")
     confidence: float = Field(
         default=0.95, ge=0.0, le=1.0,
         description="Supervisor self-reported confidence in plan validity (0.0 - 1.0)"
     )
-    subtasks: List[Subtask] = Field(description="Ordered list of subtasks")
+    subtasks: List[Subtask] = Field(description="Ordered list of subtasks", max_length=12)
 
     @model_validator(mode="after")
     def _validate_dependency_graph(self) -> "ExecutionPlan":
@@ -50,31 +47,53 @@ class ExecutionPlan(BaseModel):
                 if dep not in known:
                     raise ValueError(f"subtask '{t.id}' depends on unknown subtask '{dep}'")
 
-        # Kahn-style peel: if nothing is ready while tasks remain, there is a cycle.
-        remaining = {t.id: set(t.dependencies) for t in self.subtasks}
-        while remaining:
-            ready = [i for i, deps in remaining.items() if not deps]
-            if not ready:
-                raise ValueError(f"dependency cycle among subtasks: {sorted(remaining)}")
-            for i in ready:
-                del remaining[i]
-            for deps in remaining.values():
-                deps.difference_update(ready)
+        waves(self.subtasks)
         return self
 
-class AgentState(TypedDict):
-    """The shared memory state flowing through all LangGraph nodes."""
+
+def waves(subtasks: List[Any]) -> List[List[str]]:
+    """Group subtasks into waves that can run at the same time. Raises ValueError on a cycle."""
+    remaining = {t.id: set(t.dependencies) for t in subtasks}
+    found = []
+    while remaining:
+        ready = [i for i, deps in remaining.items() if not deps]
+        if not ready:
+            raise ValueError(f"dependency cycle among subtasks: {sorted(remaining)}")
+        found.append(ready)
+        for i in ready:
+            del remaining[i]
+        for deps in remaining.values():
+            deps.difference_update(ready)
+    return found
+
+
+def merge_results(old: Dict[str, dict], new: Dict[str, dict]) -> Dict[str, dict]:
+    """Reducer: parallel workers write their own key, and a later attempt replaces an earlier one."""
+    return {**(old or {}), **(new or {})}
+
+
+class AgentState(TypedDict, total=False):
+    """The shared state flowing through the graph. Everything in it is plain JSON."""
     task: str
+    require_human_approval: bool
     plan: Optional[Dict[str, Any]]
-    completed_subtasks: Annotated[List[Dict[str, Any]], operator.add]
-    current_subtask_id: Optional[str]
-    current_specialist_output: Optional[str]
-    reviewer_verdict: Optional[str]  # "approved", "rejected", or "escalate"
-    reviewer_feedback: Optional[str]
-    reviewer_score: Optional[float]           # Phase 3: Reviewer numerical quality score (0-10)
-    candidate_subtask: Optional[Dict[str, Any]]  # Specialist output awaiting review; committed only once approved
+    plan_feedback: Optional[str]     # a person rejected the plan and said why
+    replans: int
+    # subtask id -> {id, specialist, description, result, status, attempts, score, feedback}
+    # status: approved | needs_human | redo
+    results: Annotated[Dict[str, dict], merge_results]
     final_output: Optional[str]
-    error_count: int
-    human_approved: bool
-    require_human_approval: bool             # Phase 3: Explicit human review override flag
-    pending_escalation: Optional[Dict[str, Any]]  # Phase 3: Serialized EscalationRequest payload
+    status: Optional[str]            # completed | rejected
+
+
+def subtask_by_id(state: AgentState, subtask_id: str) -> dict:
+    return next((t for t in (state.get("plan") or {}).get("subtasks", []) if t["id"] == subtask_id), {})
+
+
+def approved(state: AgentState) -> Dict[str, dict]:
+    return {i: r for i, r in (state.get("results") or {}).items() if r["status"] == "approved"}
+
+
+def initial_state(task: str, require_human_approval: bool = False) -> AgentState:
+    return {"task": task, "require_human_approval": require_human_approval, "plan": None, "plan_feedback": None,
+            "replans": 0, "results": {}, "final_output": None, "status": None}

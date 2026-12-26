@@ -13,7 +13,7 @@ class SpanRecord(BaseModel):
     parent_span_id: Optional[str] = None
     name: str
     agent_role: Optional[str] = None
-    status: str = "success"  # success, error, escalated
+    status: str = "success"  # success, error, paused
     start_time: float = Field(default_factory=time.time)
     end_time: Optional[float] = None
     latency_ms: Optional[float] = None
@@ -78,6 +78,9 @@ class OrchestrationTracer:
         try:
             yield span
         except BaseException as exc:
+            if type(exc).__name__ == "GraphInterrupt":  # waiting for a person is not a failure
+                self.end_span(span.span_id, status="paused")
+                raise
             self.end_span(span.span_id, status="error", error_message=f"{type(exc).__name__}: {exc}"[:500])
             raise
         self.end_span(span.span_id)

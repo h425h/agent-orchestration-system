@@ -1,11 +1,14 @@
 import time
 import uuid
+from typing import Any, Callable, Dict, Optional
 
 from dotenv import load_dotenv
 
+from agents.approval_queue import ReviewDecision, approval_queue
 from agents.bedrock_llm import ModelUnavailable
 from agents.graph import create_agent_graph
-from agents.state import AgentState
+from agents.resumption import pending_ticket_ids, resume_with_human_decision
+from agents.state import initial_state
 from eval.cost_tracker import cost_tracker
 from eval.tracer import tracer
 from memory.checkpointer import get_sqlite_checkpointer
@@ -15,109 +18,99 @@ from runtime.spend import LifetimeCapReached
 
 load_dotenv()
 
-HALT_PREFIX = "[HUMAN ESCALATION HALT]"
 
-
-def classify_run(final_state: dict) -> str:
-    """
-    'escalated'  - halted for a human (plan gate, review gate, or retry ceiling)
-    'completed'  - every planned subtask was reviewed, approved and committed
-    'incomplete' - ended without finishing the plan and without an escalation
-    """
-    if (final_state.get("final_output") or "").startswith(HALT_PREFIX):
-        return "escalated"
-    planned = {t["id"] for t in (final_state.get("plan") or {}).get("subtasks", [])}
-    done = {t["id"] for t in final_state.get("completed_subtasks", [])}
-    return "completed" if planned and planned <= done else "incomplete"
-
-
-def run_orchestration_pipeline(task_prompt: str, thread_id: str = None, db_path: str = "orchestrator_state.db",
-                               max_usd: float = 0.10) -> dict:
+def run_orchestration_pipeline(task_prompt: str, thread_id: Optional[str] = None,
+                               db_path: str = "orchestrator_state.db", max_usd: float = 0.10,
+                               require_human_approval: bool = False) -> dict:
     """
     Run a task end to end under a hard spending limit, with checkpoints, traces and measured cost.
 
-    'budget_stopped' and 'model_unavailable' are statuses of their own: the run is checkpointed and
-    can continue, and neither counts as a wrong answer.
+    Status is one of:
+      completed          every planned subtask was reviewed and approved
+      waiting_for_human  paused at a ticket; answer it with resume_run()
+      rejected           a person stopped the run
+      budget_stopped     the next model call could have passed the limit; continue_run() carries on
+      model_unavailable  Bedrock could not be reached; continue_run() carries on
     """
     thread_id = thread_id or f"run_{uuid.uuid4().hex[:8]}"
-    checkpointer = get_sqlite_checkpointer(db_path)
-    app = create_agent_graph(checkpointer=checkpointer)
+    print(f"{'=' * 70}\nRun {thread_id} (limit ${max_usd:.2f})\nTask: {task_prompt}\n{'=' * 70}")
+
+    def start(app, config):
+        for event in app.stream(initial_state(task_prompt, require_human_approval), config=config):
+            _show(event)
+
+    return _drive(thread_id, db_path, max_usd, start)
+
+
+def resume_run(ticket_id: str, decision: ReviewDecision, feedback: Optional[str] = None,
+               modified_output: Optional[str] = None, modified_plan: Optional[Dict[str, Any]] = None,
+               db_path: str = "orchestrator_state.db", max_usd: float = 0.10) -> dict:
+    """Answer a ticket, from any process, and carry the run on. The limit covers this stretch."""
+    ticket = approval_queue.get_ticket(ticket_id)
+    if ticket is None:
+        raise KeyError(f"Ticket {ticket_id} not found in approval queue.")
+    return _drive(ticket.thread_id, db_path, max_usd, lambda app, config: resume_with_human_decision(
+        app, config, ticket_id, decision, feedback, modified_plan, modified_output))
+
+
+def continue_run(thread_id: str, db_path: str = "orchestrator_state.db", max_usd: float = 0.10) -> dict:
+    """Carry on after a budget stop, an outage or a crash. Finished subtasks are not repeated."""
+    def go(app, config):
+        for event in app.stream(None, config=config):
+            _show(event)
+
+    return _drive(thread_id, db_path, max_usd, go)
+
+
+def _show(event: dict) -> None:
+    for name, update in event.items():
+        if name == "worker":
+            for result in update["results"].values():
+                print(f"  [{result['specialist']}] {result['id']}: {result['status']} "
+                      f"(score {result['score']:.1f}, attempt {result['attempts']})")
+        elif name in ("supervisor", "review_gate", "finish"):
+            print(f"  [{name}] done")
+
+
+def _drive(thread_id: str, db_path: str, max_usd: float, advance: Callable) -> dict:
+    app = create_agent_graph(checkpointer=get_sqlite_checkpointer(db_path))
     config = {"configurable": {"thread_id": thread_id}}
     context = RunContext(thread_id, Budget(max_usd=max_usd))
+    started, stopped, insights = time.time(), None, {}
 
-    print("=" * 70)
-    print(f"Launching Pipeline Run: {thread_id} (limit ${max_usd:.2f})")
-    print(f"Task: {task_prompt}")
-    print("=" * 70)
-
-    initial_state: AgentState = {
-        "task": task_prompt,
-        "plan": None,
-        "completed_subtasks": [],
-        "current_subtask_id": None,
-        "current_specialist_output": None,
-        "reviewer_verdict": None,
-        "reviewer_feedback": None,
-        "reviewer_score": None,
-        "candidate_subtask": None,
-        "final_output": None,
-        "error_count": 0,
-        "human_approved": False,
-        "require_human_approval": False,
-        "pending_escalation": None,
-    }
-
-    start_time, stopped, insights = time.time(), None, {}
-    with run_scope(context), tracer.span(thread_id, "end_to_end_pipeline", attributes={"task": task_prompt}) as root:
+    with run_scope(context), tracer.span(thread_id, "end_to_end_pipeline") as root:
         try:
-            for event in app.stream(initial_state, config=config):
-                for node_name in event:
-                    print(f"  [Graph Node Completed]: {node_name}")
+            advance(app, config)
         except (BudgetExceeded, LifetimeCapReached) as exc:
             stopped = ("budget_stopped", str(exc))
         except ModelUnavailable as exc:
             stopped = ("model_unavailable", str(exc))
 
-        # The checkpoint holds the reduced state (completed_subtasks accumulated across nodes);
-        # merging stream updates by hand would keep only the last node's list.
-        final_state = dict(app.get_state(config).values)
-        status = stopped[0] if stopped else classify_run(final_state)
+        state = dict(app.get_state(config).values)
+        tickets = [] if stopped else pending_ticket_ids(app, config)
+        status = stopped[0] if stopped else "waiting_for_human" if tickets else state.get("status") or "incomplete"
         root.attributes["run_status"] = status
 
-        if stopped:
-            print(f"\nStopped: {stopped[1]}")
-        elif status == "escalated":
-            esc = final_state.get("pending_escalation") or {}
-            reason = getattr(esc.get("reason"), "value", esc.get("reason")) or "reviewer_escalation"
-            print(f"\nHalted for human review: {reason}")
-            print(f"  {esc.get('description') or final_state.get('reviewer_feedback')}")
-        elif status == "completed":
-            print("\nDistilling run learnings into long-term memory...")
+        if status == "completed":
             try:
                 with role_scope("memory_distill"):
-                    insights = semantic_memory.distill_and_store(task_prompt, final_state)
+                    insights = semantic_memory.distill_and_store(state["task"], state)
             except (BudgetExceeded, LifetimeCapReached, ModelUnavailable) as exc:
                 print(f"Skipped memory distillation: {exc}")  # the answer is already complete
 
-    elapsed = round(time.time() - start_time, 2)
     cost_tracker.record_run(thread_id, context.calls)
     summary = cost_tracker.get_run_summary(thread_id)
-
-    print("=" * 70)
-    print(f"Pipeline Run Finished in {elapsed}s — status: {status}")
-    print(f"Total Run Cost: ${summary['total_cost_usd']:.5f} ({summary['total_tokens']} tokens, "
-          f"{summary['llm_calls']} LLM calls)")
-    if insights:
-        print(f"Memory Distilled: {insights.get('summary')}")
-    print("=" * 70)
+    print(f"{'=' * 70}\n{thread_id}: {status} in {time.time() - started:.1f}s, "
+          f"${summary['total_cost_usd']:.5f}, {summary['llm_calls']} model calls")
+    if stopped:
+        print(f"{stopped[1]}\nCarry on with: python cli.py continue {thread_id}")
+    for ticket_id in tickets:
+        print(f"Needs a decision: {approval_queue.get_ticket(ticket_id).description}\n"
+              f"  python cli.py decide {ticket_id} approved")
 
     return {
-        "thread_id": thread_id,
-        "status": status,
-        "elapsed_s": elapsed,
-        "final_state": final_state,
-        "cost_summary": summary,
-        "distilled_insights": insights,
+        "thread_id": thread_id, "status": status, "elapsed_s": round(time.time() - started, 2),
+        "final_state": state, "tickets": tickets, "cost_summary": summary, "distilled_insights": insights,
     }
 
 

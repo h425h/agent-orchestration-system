@@ -1,6 +1,13 @@
 # agents/approval_queue.py
+"""
+Tickets for decisions that need a person, stored in SQLite so they survive a restart and can be
+answered from another process (the CLI, the web UI) hours later.
+"""
 import datetime
-import uuid
+import hashlib
+import os
+import sqlite3
+import threading
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -16,81 +23,90 @@ class ReviewDecision(str, Enum):
     TAKEN_OVER = "taken_over"
 
 
+def _now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
 class ReviewQueueItem(BaseModel):
-    """
-    Represents a paused execution state snapshot awaiting human judgment.
-    """
-    ticket_id: str = Field(default_factory=lambda: f"rev_{uuid.uuid4().hex[:8]}")
+    """A paused decision, with everything a reviewer needs to make it."""
+    ticket_id: str
     thread_id: str = Field(description="LangGraph persistent thread identifier")
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    created_at: str = Field(default_factory=_now)
     status: str = Field(default="pending", description="pending, resolved")
     level: ApprovalLevel
     reason: EscalationReason
     description: str
-    context: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="Packaged snapshot: task, plan, completed subtasks, active subtask, proposed output"
-    )
+    context: Dict[str, Any] = Field(default_factory=dict)
     decision: Optional[ReviewDecision] = None
     human_feedback: Optional[str] = None
     modified_output: Optional[str] = None
+    modified_plan: Optional[Dict[str, Any]] = None
+    resolved_at: Optional[str] = None
 
 
 class ApprovalQueue:
-    """Thread-safe review queue managing escalated execution states."""
+    def __init__(self, path: Optional[str] = None):
+        self._path = path or os.getenv("APPROVALS_DB", "approvals.db")
+        self._lock = threading.Lock()
+        self._connection: Optional[sqlite3.Connection] = None
 
-    def __init__(self):
-        self._queue: Dict[str, ReviewQueueItem] = {}
+    @property
+    def _db(self) -> sqlite3.Connection:
+        if self._connection is None:
+            self._connection = sqlite3.connect(self._path, check_same_thread=False, isolation_level=None, timeout=30)
+            self._connection.execute(
+                "CREATE TABLE IF NOT EXISTS tickets (ticket_id TEXT PRIMARY KEY, status TEXT, created_at TEXT, item TEXT)"
+            )
+        return self._connection
 
-    def enqueue(
-        self,
-        thread_id: str,
-        level: ApprovalLevel,
-        reason: EscalationReason,
-        description: str,
-        context: Dict[str, Any]
-    ) -> ReviewQueueItem:
-        """#1. Package execution context snapshot and register pending review ticket."""
-        item = ReviewQueueItem(
-            thread_id=thread_id,
-            level=level,
-            reason=reason,
-            description=description,
-            context=context
-        )
-        self._queue[item.ticket_id] = item
-        return item
+    def enqueue(self, thread_id: str, level: ApprovalLevel, reason: EscalationReason, description: str,
+                context: Dict[str, Any], key: str = "") -> ReviewQueueItem:
+        """
+        Register a ticket. LangGraph re-runs a paused node from its first line when it resumes, so the
+        id is derived from the thread and `key`: asking the same question again returns the same ticket.
+        """
+        ticket_id = "rev_" + hashlib.sha256(f"{thread_id}\0{key or description}".encode()).hexdigest()[:12]
+        item = ReviewQueueItem(ticket_id=ticket_id, thread_id=thread_id, level=level, reason=reason,
+                               description=description, context=context)
+        with self._lock:
+            self._db.execute("INSERT OR IGNORE INTO tickets VALUES (?, 'pending', ?, ?)",
+                             (ticket_id, item.created_at, item.model_dump_json()))
+        return self.get_ticket(ticket_id)
 
-    def get_pending_tickets(self) -> List[ReviewQueueItem]:
-        """#2. Retrieve all open escalations waiting for human review."""
-        return [item for item in self._queue.values() if item.status == "pending"]
+    def get_pending_tickets(self, thread_id: Optional[str] = None) -> List[ReviewQueueItem]:
+        with self._lock:
+            rows = self._db.execute("SELECT item FROM tickets WHERE status = 'pending' ORDER BY created_at").fetchall()
+        items = [ReviewQueueItem.model_validate_json(row[0]) for row in rows]
+        return [i for i in items if thread_id in (None, i.thread_id)]
 
     def get_ticket(self, ticket_id: str) -> Optional[ReviewQueueItem]:
-        """#3. Look up a specific ticket by ticket ID."""
-        return self._queue.get(ticket_id)
+        with self._lock:
+            row = self._db.execute("SELECT item FROM tickets WHERE ticket_id = ?", (ticket_id,)).fetchone()
+        return ReviewQueueItem.model_validate_json(row[0]) if row else None
 
-    def resolve_ticket(
-        self,
-        ticket_id: str,
-        decision: ReviewDecision,
-        feedback: Optional[str] = None,
-        modified_output: Optional[str] = None
-    ) -> ReviewQueueItem:
-        """#4. Record human resolution (approve, modify, reject, take over) on an open ticket."""
-        if ticket_id not in self._queue:
+    def resolve_ticket(self, ticket_id: str, decision: ReviewDecision, feedback: Optional[str] = None,
+                       modified_output: Optional[str] = None,
+                       modified_plan: Optional[Dict[str, Any]] = None) -> ReviewQueueItem:
+        """Record a decision once. A second answer to the same ticket is refused, not silently applied."""
+        ticket = self.get_ticket(ticket_id)
+        if ticket is None:
             raise KeyError(f"Ticket {ticket_id} not found in approval queue.")
-
-        ticket = self._queue[ticket_id]
-        ticket.status = "resolved"
-        ticket.decision = decision
-        ticket.human_feedback = feedback
-        ticket.modified_output = modified_output
-        return ticket
+        done = ticket.model_copy(update={
+            "status": "resolved", "decision": decision, "human_feedback": feedback,
+            "modified_output": modified_output, "modified_plan": modified_plan, "resolved_at": _now(),
+        })
+        with self._lock:
+            changed = self._db.execute(
+                "UPDATE tickets SET status = 'resolved', item = ? WHERE ticket_id = ? AND status = 'pending'",
+                (done.model_dump_json(), ticket_id)).rowcount
+        if not changed:
+            raise ValueError(f"Ticket {ticket_id} was already resolved.")
+        return done
 
     def clear(self):
-        """Reset queue for test isolation."""
-        self._queue.clear()
+        """Delete every ticket. For tests."""
+        with self._lock:
+            self._db.execute("DELETE FROM tickets")
 
 
-# Shared singleton instance
 approval_queue = ApprovalQueue()
