@@ -6,7 +6,7 @@ from botocore.exceptions import ClientError, ReadTimeoutError
 
 import agents.bedrock_llm as bedrock
 from agents.bedrock_llm import BedrockLLM, ModelResponseError, ModelUnavailable
-from runtime.context import Budget, BudgetExceeded, RunContext, role_scope, run_scope
+from runtime.context import Budget, BudgetExceeded, Paused, RunContext, role_scope, run_scope
 from runtime.pricing import cost_usd
 from runtime.spend import LifetimeCapReached, SpendLedger
 
@@ -130,6 +130,24 @@ def test_cached_prompt_text_is_billed_at_its_own_rates():
     assert all("cachePoint" in part[-1] for part in (
         request["system"], request["toolConfig"]["tools"], request["messages"][-1]["content"]))
     assert run.calls[0].input_tokens == 10_000 and run.calls[0].cost_usd == pytest.approx(0.00109)
+
+
+def test_a_paused_run_continues_from_its_cache_and_keeps_its_cost(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_CACHE", str(tmp_path / "replies.db"))
+    first, budget = Client(), Budget(max_usd=1)
+    with run_scope(RunContext("a", resume_key="task/0")) as run:
+        BedrockLLM(HAIKU, first).invoke(ASK)
+        cost = run.calls[0].cost_usd
+    later = Client()
+    model = BedrockLLM(HAIKU, later, pause_at=0)
+    with run_scope(RunContext("b", budget, resume_key="task/0")) as run:
+        assert model.invoke(ASK)                                    # answered from the cache, even though time is up
+        assert run.calls[0].cost_usd == 0 and run.calls[0].replayed_usd == pytest.approx(cost)
+        assert budget.spent_usd == pytest.approx(cost) and not later.requests
+        with pytest.raises(Paused):
+            model.invoke([{"role": "user", "content": "something new"}])
+    with run_scope(RunContext("c", resume_key="task/1")), pytest.raises(Paused):
+        model.invoke(ASK)                                           # a second attempt is not the first one replayed
 
 
 def test_timeout_is_charged_at_the_worst_case():

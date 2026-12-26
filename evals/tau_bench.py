@@ -4,7 +4,10 @@ Run a support agent on tau-bench's banking domain (sierra-research/tau2-bench, M
 A simulated customer talks to the agent, the agent uses the bank's tools, and tau-bench compares the
 final database with the expected one. What the agent says does not count; what it did does.
 
-    python -m evals.tau_bench --agent stock ours --tasks 001 016 036 --trials 1
+    python -m evals.tau_bench --agent stock ours --tasks practice --trials 1
+
+`practice` tasks may be studied to improve the agent. `unseen` tasks are only for the final comparison, and nobody
+reads them before that. The split is in tau_split.json. With LLM_CACHE set, an interrupted run continues where it stopped.
 
 `stock` is tau-bench's own agent with its own keyword search. Every model call, for the agent and for the
 customer, goes through our Bedrock client, so the project's spending cap covers all of it.
@@ -23,15 +26,15 @@ from typing import Any, Dict, List, Optional
 
 from agents.bedrock_llm import MODEL_FAST, BedrockLLM, project_ledger
 from rag.chunking import Document
-from runtime.context import Budget, BudgetExceeded, RunContext, role_scope, run_scope
+from runtime.context import Budget, BudgetExceeded, Paused, RunContext, role_scope, run_scope
 from runtime.spend import LifetimeCapReached
-from support.agent import Conversation, SupportAgent, greet
+from support.agent import Conversation, SupportAgent, greet, readable
 from support.knowledge import Knowledge
 
 DOMAIN = "banking_knowledge"
 PROVIDER = "metered"
 AGENTS = ("stock", "ours", "ours-no-guards", "ours-stock-search")
-MAX_USD = 0.40  # per conversation; running out counts as a failed task
+MAX_USD = 3.00  # per conversation; running out counts as a failed task
 
 
 # ---- tau-bench's model calls, sent through our client ----
@@ -67,15 +70,17 @@ def to_specs(tools: Optional[List[dict]]) -> List[dict]:
                           "inputSchema": {"json": t["function"]["parameters"]}}} for t in tools or []]
 
 
-def install_provider(model: BedrockLLM) -> None:
+def install_provider(model: BedrockLLM, customer: Optional[BedrockLLM] = None) -> None:
     """Teach litellm, which tau-bench uses, to reach Bedrock through our client."""
     import litellm
 
     class Metered(litellm.CustomLLM):
         def completion(self, *args, **kwargs):
             system, turns, specs = to_converse(kwargs["messages"], (kwargs.get("optional_params") or {}).get("tools"))
-            with role_scope(kwargs["model"].split("/")[-1]):
-                reply = model.converse(turns, system_prompt=system, tools=specs, max_tokens=2000, cache_prompt=True)
+            role = kwargs["model"].split("/")[-1]
+            with role_scope(role):
+                speaker = customer if customer and role == "customer" else model
+                reply = speaker.converse(turns, system_prompt=system, tools=specs, max_tokens=2000, cache_prompt=True)
             calls = [{"id": c["toolUseId"], "type": "function",
                       "function": {"name": c["name"], "arguments": json.dumps(c.get("input") or {})}} for c in reply.tool_calls]
             # An empty message is invalid in tau-bench and would end the run as a crash.
@@ -149,25 +154,27 @@ def register_agents(model: BedrockLLM) -> None:
 
 # ---- running and recording ----
 
-def fingerprint(agent: str, model_id: str) -> str:
+def fingerprint(agent: str, model_id: str, customer_id: str = "") -> str:
     """Changes whenever anything that shapes the agent's behaviour changes, so old results are not reused."""
     root = Path(__file__).resolve().parent.parent
     files = [] if agent == "stock" else [root / "support/agent.py", root / "support/guards.py", root / "support/knowledge.py",
                                          root / "rag/index.py", root / "rag/chunking.py", root / "rag/tokens.py"]
-    digest = hashlib.sha256(f"{agent}|{model_id}".encode())
+    digest = hashlib.sha256(f"{agent}|{model_id}|{customer_id or model_id}".encode())
     for path in files:
         digest.update(path.read_bytes())
     return digest.hexdigest()[:10]
 
 
-def run_one(agent: str, task, trial: int, model: BedrockLLM, max_usd: float = MAX_USD) -> Dict[str, Any]:
+def run_one(agent: str, task, trial: int, model: BedrockLLM, max_usd: float = MAX_USD, customer_id: str = "") -> Dict[str, Any]:
     from tau2.data_model.simulation import TextRunConfig
     from tau2.runner import run_single_task
 
     _here.talk = None
-    run = RunContext(f"tau-{agent}-{task.id}-{trial}-{uuid.uuid4().hex[:6]}", Budget(max_usd=max_usd, max_calls=200))
+    version = fingerprint(agent, model.model_id, customer_id)
+    run = RunContext(f"tau-{agent}-{task.id}-{trial}-{uuid.uuid4().hex[:6]}", Budget(max_usd=max_usd, max_calls=400),
+                     resume_key=f"{version}/{task.id}/{trial}")
     row: Dict[str, Any] = {"agent": agent, "task": task.id, "trial": trial, "model": model.model_id,
-                           "version": fingerprint(agent, model.model_id), "reward": 0.0}
+                           "customer": customer_id or model.model_id, "version": version, "reward": 0.0}
     started = time.time()
     with run_scope(run):
         try:
@@ -183,15 +190,17 @@ def run_one(agent: str, task, trial: int, model: BedrockLLM, max_usd: float = MA
                 row["not_scored"] = row["ended"]
         except Exception as exc:  # noqa: BLE001 - one broken conversation must not lose the others
             chain = _chain(exc)
-            if any(isinstance(e, BudgetExceeded) or "BudgetExceeded" in str(e) for e in chain):
+            if any(isinstance(e, Paused) or "Paused" in f"{type(e).__name__} {e}" for e in chain):
+                row["not_scored"] = "paused"
+            elif any(isinstance(e, BudgetExceeded) or "BudgetExceeded" in str(e) for e in chain):
                 row["ended"] = "conversation budget used up"
             else:
                 capped = any(isinstance(e, LifetimeCapReached) or "project cap" in str(e) for e in chain)
                 row["not_scored"] = "project spending cap reached" if capped else f"{type(exc).__name__}: {str(exc)[:300]}"
     talk = _here.talk
     if talk:
-        row["searches"], row["blocked"] = talk.searches, talk.case.blocked
-    row["usd"] = {role: round(sum(c.cost_usd or 0 for c in run.calls if c.role == role), 5) for role in {c.role for c in run.calls}}
+        row["searches"], row["blocked"], row["transcript"] = talk.searches, talk.case.blocked, readable(talk)
+    row["usd"] = {role: round(sum((c.cost_usd or 0) + c.replayed_usd for c in run.calls if c.role == role), 5) for role in {c.role for c in run.calls}}
     row["calls"], row["seconds"] = len(run.calls), round(time.time() - started, 1)
     return row
 
@@ -248,10 +257,12 @@ def summary(rows: List[Dict[str, Any]]) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--agent", nargs="+", choices=AGENTS, default=["ours"])
-    parser.add_argument("--tasks", nargs="+", required=True, help="task numbers such as 001 036, or 'all'")
+    parser.add_argument("--tasks", nargs="+", required=True, help="task numbers such as 001 036, or practice, or unseen")
+    parser.add_argument("--model", default=MODEL_FAST, help="model for the agent")
+    parser.add_argument("--customer-model", default="", help="model for the simulated customer; the agent's model if not given")
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--stop-after", type=float, default=float("inf"), help="start no new conversation after this many seconds")
+    parser.add_argument("--stop-after", type=float, default=float("inf"), help="pause after this many seconds")
     parser.add_argument("--out", default="tau_runs.jsonl", help="results file; finished conversations in it are not repeated")
     parser.add_argument("--report", action="store_true", help="only print the table for --out")
     args = parser.parse_args(argv)
@@ -263,21 +274,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     from loguru import logger
     logger.remove()
     from tau2.runner import get_tasks
-    tasks = get_tasks(DOMAIN, task_ids=None if args.tasks == ["all"] else [f"task_{t}" for t in args.tasks])
-    model = BedrockLLM(MODEL_FAST)
-    install_provider(model)
+    split = json.loads((Path(__file__).parent / "tau_split.json").read_text(encoding="utf-8"))
+    numbers = [n for t in args.tasks for n in (split[t] if t in split else [t])]
+    tasks = get_tasks(DOMAIN, task_ids=[f"task_{n}" for n in numbers])
+    deadline = time.time() + args.stop_after
+    customer_id = args.customer_model or args.model
+    model, customer = BedrockLLM(args.model, pause_at=deadline), BedrockLLM(customer_id, pause_at=deadline)
+    install_provider(model, customer)
     register_agents(model)
 
     done = {(r["agent"], r["task"], r["trial"], r["version"]) for r in load_rows(path) if "not_scored" not in r}
     wanted = [(agent, task, trial) for trial in range(args.trials) for task in tasks for agent in args.agent
-              if (agent, task.id, trial, fingerprint(agent, model.model_id)) not in done]
+              if (agent, task.id, trial, fingerprint(agent, model.model_id, customer_id)) not in done]
     print(f"{len(wanted)} conversations to run. Project spending so far: ${project_ledger().total():.3f}")
-    deadline, lock = time.time() + args.stop_after, threading.Lock()
+    lock = threading.Lock()
 
     def work(job) -> Optional[Dict[str, Any]]:
         if time.time() > deadline:
             return None
-        row = run_one(*job, model)
+        row = run_one(*job, model, customer_id=customer_id)
+        if row.get("not_scored") == "paused":
+            return None
         with lock, path.open("a", encoding="utf-8") as out:
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"{row['agent']:<18} {row['task']} trial {row['trial']}: reward {row['reward']:.0f}  "
