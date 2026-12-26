@@ -288,7 +288,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     from tau2.runner import get_tasks
     split = json.loads((Path(__file__).parent / "tau_split.json").read_text(encoding="utf-8"))
     numbers = [n for t in args.tasks for n in (split[t] if t in split else [t])]
-    tasks = get_tasks(DOMAIN, task_ids=[f"task_{n}" for n in numbers])
+    # A fixed random order: if the spending cap stops a run early, the finished part is still a fair sample.
+    tasks = sorted(get_tasks(DOMAIN, task_ids=[f"task_{n}" for n in numbers]),
+                   key=lambda task: hashlib.sha256(f"order-2028/{task.id}".encode()).hexdigest())
     deadline = time.time() + args.stop_after
     customer_id = args.customer_model or args.model
     model, customer = BedrockLLM(args.model, pause_at=deadline, thinking=args.thinking), BedrockLLM(customer_id, pause_at=deadline)
