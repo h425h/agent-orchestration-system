@@ -91,7 +91,8 @@ def test_the_guards_allow_every_reference_solution(bench):
         if state:
             bank.set_state(state.initialization_data, state.initialization_actions, [])
         everything = "\n".join(str(v) for v in _values(bank.tools.db.model_dump()))
-        case = CaseFile(said=str(task.user_scenario), read=read,
+        # Handing over is questioned once by design; that costs a step, not the action.
+        case = CaseFile(questioned_hand_over=True, said=str(task.user_scenario), read=read,
                         records=everything + "\nThe current time is 2025-11-14 03:40:00 EST.")
         for action in task.evaluation_criteria.actions or []:
             if action.requestor == "assistant":

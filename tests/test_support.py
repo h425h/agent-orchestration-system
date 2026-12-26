@@ -5,15 +5,16 @@ import pytest
 
 from agents.bedrock_llm import Reply
 from rag.chunking import Document
-from support.agent import SEARCH, Conversation, SupportAgent, greet, readable
+from support.agent import READ, SEARCH, Conversation, SupportAgent, greet, readable
 from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, customer_gave
 from support.knowledge import Knowledge
 
 RECORD = {"name": "Ada Obi", "user_id": "u77", "address": "12 Rose Street, Perth", "email": "ada@example.com",
           "phone_number": "404-555-0672", "date_of_birth": "02/14/1988"}
 LOG = {"name": VERIFY, "input": {**RECORD, "time_verified": "2025-11-14 03:40:00 EST"}}
-DOCS = [Document("close", "Closing an account", "Check the balance is zero. Then use close_account_1111."),
-        Document("hours", "Opening hours", "Branches open at nine.")]
+DOCS = [Document("close", "Closing an account", "Check the balance is zero. Then use close_account_1111.",
+                 {"topic": "accounts", "kind": "procedure"}),
+        Document("hours", "Opening hours", "Branches open at nine.", {"topic": "branches"})]
 
 
 def case(said="", verified=False):
@@ -114,6 +115,27 @@ def test_a_document_is_only_paid_for_once():
     agent = SupportAgent(model, [], "", Knowledge(DOCS))
     agent.hear(Conversation(), "When do you open?")
     assert json.dumps(model.prompts[-1]).count("Branches open at nine.") == 1
+
+
+def test_the_agent_sees_what_exists_and_can_read_a_whole_topic():
+    model = Script([(READ, {"topic": "branches"}), (READ, {"topic": "loans"})], "Nine.")
+    agent = SupportAgent(model, [{"toolSpec": {"name": SEARCH}}], "", Knowledge(DOCS))
+    assert "branches (1)" in agent.system and "uses a tool:\nClosing an account" in agent.system
+    assert [t["toolSpec"]["name"] for t in agent.tools] == [SEARCH, READ]  # the bank's own search is replaced
+    agent.hear(Conversation(), "When do you open?")
+    told = json.dumps(model.prompts[-1])
+    assert "Branches open at nine." in told and "no topic called 'loans'" in told
+
+
+def test_search_can_stay_inside_one_topic():
+    assert [d.doc_id for d in Knowledge(DOCS).search("account balance nine", topic="branches")] == ["hours"]
+
+
+def test_handing_over_is_questioned_once():
+    hand_over = {"name": "transfer_to_human_agents", "input": {}}
+    file = case()
+    assert "last resort" in check(hand_over, file)
+    assert check(hand_over, file) is None
 
 
 def test_the_agent_cannot_loop_for_ever():

@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Set
 
 VERIFY = "log_verification"
 UNLOCK, CALL, GIVE = "unlock_discoverable_agent_tool", "call_discoverable_agent_tool", "give_discoverable_user_tool"
+HAND_OVER = "transfer_to_human_agents"
 IDENTITY = ("date_of_birth", "email", "phone_number", "address")
 # Reading or changing one customer's records. Looking a customer up is how they get verified.
 NEEDS_VERIFICATION = {"change_user_email", "get_referrals_by_user", "get_credit_card_transactions_by_user",
@@ -62,6 +63,7 @@ class CaseFile:
     read: str = ""                    # policy documents shown to the agent
     records: str = ""                 # results returned by the bank's tools
     verified: bool = False
+    questioned_hand_over: bool = False
     unlocked: Set[str] = field(default_factory=set)
     blocked: List[Dict[str, str]] = field(default_factory=list)
 
@@ -100,6 +102,12 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     if name in NEEDS_VERIFICATION and not case.verified and "transfer" not in tool:
         return ("The customer is not verified. Look them up, confirm two of date of birth, email, phone "
                 "number and address, then call log_verification.")
+
+    if name == HAND_OVER and not case.questioned_hand_over:
+        case.questioned_hand_over = True  # asked once; a second attempt goes through
+        return ("Handing over is the last resort. List everything the customer asked for. For each item, have you "
+                "searched for a procedure you can carry out yourself? If not, search now and do it. Transfer again only "
+                "if a document tells you to, or if no document covers the request.")
 
     if name == VERIFY:
         given_by_customer = [f for f in IDENTITY if customer_gave(f, given.get(f, ""), case.said)]

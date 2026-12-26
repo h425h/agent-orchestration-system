@@ -13,6 +13,7 @@ tau-bench needs Python 3.12 or 3.13; see docs/TAU_BENCH.md for setup.
 import argparse
 import hashlib
 import json
+import re
 import threading
 import time
 import uuid
@@ -90,7 +91,13 @@ def install_provider(model: BedrockLLM) -> None:
 
 def bank_documents() -> List[Document]:
     from tau2.domains.banking_knowledge.environment import get_knowledge_base
-    return [Document(d.id, d.title, d.content) for d in get_knowledge_base().get_all_documents()]
+    documents = []
+    for d in get_knowledge_base().get_all_documents():
+        # "doc_credit_cards_gold_rewards_card_001" -> "credit cards gold rewards card"
+        topic = re.sub(r"^doc_|_\d+$", "", d.id).replace("_", " ")
+        names_a_tool = re.search(r"\b[a-z]+(?:_[a-z]+)+_\d{4}\b", d.content)
+        documents.append(Document(d.id, d.title, d.content, {"topic": topic, "kind": "procedure" if names_a_tool else "guide"}))
+    return documents
 
 
 _here = threading.local()  # the conversation each thread is running, for the record

@@ -11,8 +11,19 @@ from typing import Any, Dict, List, Optional, Tuple
 from support.guards import UNLOCK, VERIFY, CaseFile, check
 from support.knowledge import Knowledge
 
-SEARCH = "KB_search"
+SEARCH, READ = "KB_search", "KB_read_topic"
 MAX_INNER_STEPS = 10
+MAX_TOPIC_DOCUMENTS = 14
+
+KNOWLEDGE_TOOLS = [
+    {"toolSpec": {"name": SEARCH, "description": "Search the knowledge base. Returns the best matching documents in full.",
+                  "inputSchema": {"json": {"type": "object", "required": ["query"], "properties": {
+                      "query": {"type": "string"},
+                      "topic": {"type": "string", "description": "Optional. Search one topic from the table of contents only."}}}}}},
+    {"toolSpec": {"name": READ, "description": "Read every document on one topic from the table of contents. Use it when a "
+                                               "product's exact rates, fees, limits or eligibility matter.",
+                  "inputSchema": {"json": {"type": "object", "required": ["topic"], "properties": {"topic": {"type": "string"}}}}}},
+]
 
 INSTRUCTIONS = """You are a customer service agent. Follow the policy below exactly.
 
@@ -20,6 +31,10 @@ How to work:
 - The customer sees only messages you write without a tool call. Text next to a tool call is a private note.
 - Before you act or advise, search the knowledge base for the procedure, and search again for each new product,
   rule or tool it mentions. Read eligibility rules, limits and exceptions before you recommend anything.
+- To recommend or compare products, first list every candidate topic in the table of contents, then check each one's
+  fees, rates and eligibility. Never say a product or option does not exist because one search missed it.
+- Before you explain a time limit, call get_current_time and work out whether the date has already passed.
+- Only state a rule, risk or restriction that a document states. If no document forbids something, say so.
 - When a request has several parts, finish every part. When a procedure has several steps, do every step, in order.
 - Use exact names, ids, amounts and dates from tool results and documents. Work out any sum step by step.
 - Collect every fact the procedure needs from the customer before a call that changes something.
@@ -50,8 +65,12 @@ class SupportAgent:
     def __init__(self, model, tools: List[Dict[str, Any]], policy: str, knowledge: Optional[Knowledge] = None,
                  guards: bool = True, instructions: str = INSTRUCTIONS):
         """`tools` are Converse toolSpecs. Without `knowledge`, KB_search is passed on like any other tool."""
+        if knowledge:
+            tools = [*KNOWLEDGE_TOOLS, *(t for t in tools if t["toolSpec"]["name"] != SEARCH)]
         self.model, self.tools, self.knowledge, self.guards = model, tools, knowledge, guards
-        self.system = f"{instructions}\n\n<policy>\n{policy}\n</policy>"
+        contents = knowledge.contents() if knowledge else ""
+        self.system = f"{instructions}\n\n<policy>\n{policy}\n</policy>" + (
+            f"\n\n<table_of_contents>\n{contents}\n</table_of_contents>" if contents else "")
 
     def hear(self, talk: Conversation, text: str) -> Turn:
         """The customer said something."""
@@ -90,8 +109,8 @@ class SupportAgent:
             outgoing = []
             verifying = False
             for call in reply.tool_calls:
-                if call["name"] == SEARCH and self.knowledge:
-                    talk.held[call["toolUseId"]] = self._search(talk, str((call.get("input") or {}).get("query", "")))
+                if call["name"] in (SEARCH, READ) and self.knowledge:
+                    talk.held[call["toolUseId"]] = self._look_up(talk, call["name"], call.get("input") or {})
                     continue
                 # A verification that passed its own check counts for the calls that follow it in this reply.
                 before, talk.case.verified = talk.case.verified, talk.case.verified or verifying
@@ -117,20 +136,27 @@ class SupportAgent:
             for c in talk.asked])
         talk.asked, talk.held = [], {}
 
-    def _search(self, talk: Conversation, query: str) -> str:
-        found = self.knowledge.search(query)
-        talk.searches.append({"query": query, "found": [d.doc_id for d in found]})
-        if not found:
-            return "Nothing found. Try other words."
+    def _look_up(self, talk: Conversation, tool: str, given: Dict[str, Any]) -> str:
+        topic, query = str(given.get("topic") or ""), str(given.get("query") or "")
+        topics = self.knowledge.topics()
+        if topic and topic not in topics:
+            return f"There is no topic called '{topic}'. Copy one exactly from the table of contents."
+        if tool == READ:
+            found = topics.get(topic, [])
+            if len(found) > MAX_TOPIC_DOCUMENTS:
+                return "Too many documents to read at once. Search this topic with KB_search. Titles:\n" + "\n".join(d.title for d in found)
+        else:
+            found = self.knowledge.search(query, topic=topic)
+        talk.searches.append({"query": query or topic, "found": [d.doc_id for d in found]})
         parts = []
         for document in found:
             if document.doc_id in talk.shown:  # it is still in the conversation, so do not pay for it twice
-                parts.append(f"[{document.title}] was returned by an earlier search; see above.")
+                parts.append(f"[{document.title}] was returned earlier; see above.")
                 continue
             talk.shown.add(document.doc_id)
             talk.case.read += f"\n{document.title}\n{document.text}"
             parts.append(f"[{document.title}]\n{document.text}")
-        return "\n\n---\n\n".join(parts)
+        return "\n\n---\n\n".join(parts) or "Nothing found. Try other words."
 
 
 def _add(turns: List[Dict[str, Any]], role: str, content: List[Dict[str, Any]]) -> None:
