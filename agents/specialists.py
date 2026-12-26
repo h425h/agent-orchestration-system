@@ -37,6 +37,21 @@ def rejection_feedback(state: AgentState) -> str:
     return ""
 
 
+def tool_failure(subtask: dict, specialist: str, error: str) -> dict:
+    """State update for an attempt whose tool failed. The reviewer rejects it without a model call."""
+    message = f"[TOOL FAILURE] {error}"
+    return {
+        "current_specialist_output": message,
+        "candidate_subtask": {
+            "id": subtask.get("id"),
+            "specialist": specialist,
+            "description": subtask.get("description"),
+            "result": message,
+            "tool_error": error,
+        },
+    }
+
+
 # ---------------------------------------------------------
 # 1. Researcher Specialist Node
 # ---------------------------------------------------------
@@ -59,7 +74,11 @@ Return ONLY the plain query string."""
 
     search_query = llm.invoke([{"role": "user", "content": query_prompt}], max_tokens=60).strip()
     tool_res = registry.execute("web_search", specialist="researcher", query=search_query, max_results=3)
-    raw_search_data = tool_res.get("output", "No results found.")
+    if "error" in tool_res:
+        # No evidence came back. Asking the model to summarise nothing invites an invented answer,
+        # so report the failure and let the reviewer trigger a retry.
+        return tool_failure(subtask, "researcher", tool_res["error"])
+    raw_search_data = tool_res["output"]
 
     synthesis_prompt = f"""Analyze the search results and fulfill the subtask instructions concisely.
 Subtask: {subtask.get('description', '')}
@@ -114,7 +133,8 @@ CRITICAL BENCHMARK CONSTRAINTS:
         code = code.split(CODE_FENCE)[1].split(CODE_FENCE)[0].strip()
 
     tool_res = registry.execute("run_python_code", specialist="coder", code=code)
-    execution_output = tool_res.get("output", tool_res.get("error", "No output captured."))
+    failed = "error" in tool_res
+    execution_output = tool_res["error"] if failed else tool_res["output"]
 
     summary = (
         "### Code Executed:\n"
@@ -129,6 +149,8 @@ CRITICAL BENCHMARK CONSTRAINTS:
         "description": subtask.get("description"),
         "result": summary,
     }
+    if failed:
+        completed_task["tool_error"] = tool_res["error"]
 
     return {
         "current_specialist_output": summary,
