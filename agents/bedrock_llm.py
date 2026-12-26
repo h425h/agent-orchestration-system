@@ -18,6 +18,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, ConnectionClosedError, ReadTimeoutError
 from dotenv import load_dotenv
 
+from eval.tracer import tracer
 from runtime.context import LLMCall, current
 from runtime.pricing import cost_usd, normalize_model_id
 from runtime.spend import SpendLedger
@@ -185,7 +186,10 @@ def _metered(model_id: str, input_tokens: int, output_tokens: int, send: Callabl
             row = ledger.reserve(run.run_id, model_id, worst_case)
         start = time.perf_counter()
         try:
-            response, tokens_in, tokens_out = send()
+            with tracer.span(run.run_id, f"chat {model_id}", attributes={
+                    "gen_ai.provider.name": "aws.bedrock", "gen_ai.request.model": model_id}) as span:
+                response, tokens_in, tokens_out = send()
+                span.attributes.update({"gen_ai.usage.input_tokens": tokens_in, "gen_ai.usage.output_tokens": tokens_out})
         except (ClientError, BotoCoreError) as exc:
             if isinstance(exc, (ReadTimeoutError, ConnectionClosedError)):
                 actual = worst_case  # AWS may have done the work and billed it

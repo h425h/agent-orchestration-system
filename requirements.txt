@@ -7,6 +7,8 @@ pydantic>=2.13
 chromadb>=1.5
 ddgs>=9.0
 streamlit>=1.50
+opentelemetry-sdk>=1.30
+opentelemetry-exporter-otlp-proto-grpc>=1.30
 
 # Retrieval. wordllama ships its 16 MB model inside the package, so search works offline.
 # It does not support tokenizers 1.x yet.

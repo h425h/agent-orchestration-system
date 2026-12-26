@@ -11,14 +11,15 @@ from agents.graph import create_agent_graph
 from agents.resumption import pending_ticket_ids, resume_with_human_decision
 from agents.state import initial_state
 from eval.cost_tracker import cost_tracker
-from eval.tracer import tracer
+from eval.tracer import configure_export, tracer
 from memory.checkpointer import get_sqlite_checkpointer
 from memory.semantic_store import semantic_memory
 from rag.workspace import open_workspace
-from runtime.context import Budget, BudgetExceeded, RunContext, role_scope, run_scope
+from runtime.context import Budget, BudgetExceeded, RunContext, run_scope
 from runtime.spend import LifetimeCapReached
 
 load_dotenv()
+configure_export()
 
 
 def run_orchestration_pipeline(task_prompt: str, thread_id: Optional[str] = None,
@@ -87,7 +88,7 @@ def _drive(thread_id: str, db_path: str, max_usd: float, advance: Callable) -> d
     app = create_agent_graph(checkpointer=get_sqlite_checkpointer(db_path))
     config = {"configurable": {"thread_id": thread_id}}
     context = RunContext(thread_id, Budget(max_usd=max_usd))
-    started, stopped, insights = time.time(), None, {}
+    started, stopped = time.time(), None
 
     with run_scope(context), tracer.span(thread_id, "end_to_end_pipeline") as root:
         try:
@@ -102,12 +103,8 @@ def _drive(thread_id: str, db_path: str, max_usd: float, advance: Callable) -> d
         status = stopped[0] if stopped else "waiting_for_human" if tickets else state.get("status") or "incomplete"
         root.attributes["run_status"] = status
 
-        if status == "completed":
-            try:
-                with role_scope("memory_distill"):
-                    insights = semantic_memory.distill_and_store(state["task"], state)
-            except (BudgetExceeded, LifetimeCapReached, ModelUnavailable) as exc:
-                print(f"Skipped memory distillation: {exc}")  # the answer is already complete
+        if status == "completed" and state["mode"] != "solo":  # a solo run has no plan worth remembering
+            semantic_memory.remember_run(state)
 
     cost_tracker.record_run(thread_id, context.calls)
     summary = cost_tracker.get_run_summary(thread_id)
@@ -121,7 +118,7 @@ def _drive(thread_id: str, db_path: str, max_usd: float, advance: Callable) -> d
 
     return {
         "thread_id": thread_id, "status": status, "elapsed_s": round(time.time() - started, 2),
-        "final_state": state, "tickets": tickets, "cost_summary": summary, "distilled_insights": insights,
+        "final_state": state, "tickets": tickets, "cost_summary": summary,
     }
 
 

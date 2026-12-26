@@ -18,7 +18,6 @@ TWO_STEPS = plan(step("t1"), step("t2", "writer", ["t1"]))
 @pytest.fixture
 def run(monkeypatch, tmp_path):
     """run(llm, **options) -> result, with a private checkpoint database."""
-    monkeypatch.setattr(main.semantic_memory, "distill_and_store", lambda *a, **k: {})
     db = str(tmp_path / "state.db")
 
     def go(llm, thread_id="t", tool=None, **options):
