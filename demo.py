@@ -67,7 +67,7 @@ def run_portfolio_showcase():
 
     step_count = 0
     for event in app.stream(initial_state, config=config):
-        for node_name, updates in event.items():
+        for node_name, _updates in event.items():
             step_count += 1
             print(f"  → Node Completed [{step_count:02d}]: {node_name}")
             span = tracer.start_span(demo_thread, f"node_{node_name}", parent_span_id=root_span.span_id)

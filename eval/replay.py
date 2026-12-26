@@ -68,7 +68,7 @@ class ReplayDebugger:
         try:
             # Continue execution from the updated state
             for event in self.app.stream(None, config=branch_config):
-                for node_name, updates in event.items():
+                for _node_name, updates in event.items():
                     final_state.update(updates)
                     break
                 break
