@@ -5,6 +5,6 @@
   {"name": "thinking on every reply, search before the first answer, self-check before each action", "commit": "13449ee",
    "previously_failed": {"tasks": 10, "now_solved": ["019", "070"]}, "previously_solved": {"tasks": 4, "still_solved": 4}, "kept": "search first; the self-check and constant thinking were dropped"},
   {"name": "separate reviewer before each action, and a comparison specialist", "commit": "d2b8093",
-   "finished_conversations": 9, "solved": ["003", "058"], "newly_broken": ["036", "094"], "kept": "the comparison specialist, which was used in both solved tasks; the reviewer was removed"}
+   "finished_conversations": 9, "solved": ["003", "058"], "newly_broken": {"094": "after two wrong objections by the reviewer", "036": "the agent also filed disputes; the reviewer raised nothing"}, "kept": "the comparison specialist, which was used in both solved tasks; the reviewer was removed"}
  ]
 }
