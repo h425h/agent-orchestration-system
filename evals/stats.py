@@ -26,3 +26,13 @@ def auc(positives: List[float], negatives: List[float]) -> float:
     """Chance that a random positive scores above a random negative."""
     wins = sum((p > n) + 0.5 * (p == n) for p in positives for n in negatives)
     return wins / (len(positives) * len(negatives))
+
+
+def wilson(successes: int, total: int, z: float = 1.96) -> Tuple[float, float]:
+    """95% interval for a success rate. Stays sensible for small samples and for 0% or 100%."""
+    if not total:
+        return 0.0, 1.0
+    rate, spread = successes / total, z * z / total
+    middle = (rate + spread / 2) / (1 + spread)
+    half = z * ((rate * (1 - rate) + spread / 4) / total) ** 0.5 / (1 + spread)
+    return max(0.0, middle - half), min(1.0, middle + half)
