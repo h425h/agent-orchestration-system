@@ -1,10 +1,12 @@
 # eval/replay.py
 import copy
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List
+
 from langgraph.graph.state import CompiledStateGraph
-from memory.checkpointer import get_sqlite_checkpointer
+
 from agents.graph import create_agent_graph
 from agents.state import AgentState
+from memory.checkpointer import get_sqlite_checkpointer
 
 
 class ReplayDebugger:

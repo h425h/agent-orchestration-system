@@ -1,5 +1,7 @@
 import sqlite3
+
 from langgraph.checkpoint.sqlite import SqliteSaver
+
 
 def get_sqlite_checkpointer(db_path: str = "orchestrator_state.db") -> SqliteSaver:
     """Returns a SQLite-backed checkpointer for persistent task state."""

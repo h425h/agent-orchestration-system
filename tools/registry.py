@@ -1,9 +1,10 @@
 # tools/registry.py
-import time
+import contextlib
 import io
 import signal
-import contextlib
-from typing import Callable, Dict, Any
+import time
+from typing import Any, Callable, Dict
+
 from ddgs import DDGS
 
 

@@ -2,8 +2,9 @@
 import logging
 import os
 import re
-from typing import Dict, Any, List, Optional
-from pydantic import BaseModel, Field
+from typing import Any, Dict, List
+
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 

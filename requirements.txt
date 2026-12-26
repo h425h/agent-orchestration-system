@@ -8,5 +8,6 @@ chromadb>=1.5
 ddgs>=9.0
 streamlit>=1.50
 
-# Tests
+# Tests and linting
 pytest>=8.0
+ruff>=0.12

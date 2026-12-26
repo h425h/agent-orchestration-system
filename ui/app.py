@@ -5,8 +5,8 @@ import sys
 # Ensure project root is on the Python module search path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-import json
 import streamlit as st
+
 from ui.trace_explorer import render_trace_explorer
 
 # Multi-Page Navigation in Sidebar
@@ -19,10 +19,10 @@ if page == "Trace Explorer & Debugger":
     render_trace_explorer()
     st.stop()
 
-from agents.approval_queue import approval_queue, ReviewDecision
+from agents.approval_queue import ReviewDecision, approval_queue
 from agents.escalation import ApprovalLevel, EscalationReason
-from agents.resumption import resume_with_human_decision
 from agents.graph import create_agent_graph
+from agents.resumption import resume_with_human_decision
 from memory.checkpointer import get_sqlite_checkpointer
 
 st.set_page_config(

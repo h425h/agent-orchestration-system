@@ -1,5 +1,5 @@
 # test_escalation_triggers.py
-from agents.escalation import EscalationPolicy, ApprovalLevel, EscalationReason
+from agents.escalation import ApprovalLevel, EscalationPolicy, EscalationReason
 from agents.state import AgentState
 
 

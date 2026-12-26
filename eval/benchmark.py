@@ -1,9 +1,10 @@
 # eval/benchmark.py
 import json
-from typing import Dict, Any
-from agents.bedrock_llm import llm
-from eval.cost_tracker import cost_tracker
+from typing import Any, Dict
+
 from pydantic import BaseModel, Field
+
+from agents.bedrock_llm import llm
 
 
 class EvaluationScore(BaseModel):

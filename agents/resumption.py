@@ -1,8 +1,7 @@
 # agents/resumption.py
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
-from agents.state import AgentState
-from agents.approval_queue import approval_queue, ReviewDecision
+from agents.approval_queue import ReviewDecision, approval_queue
 from agents.escalation import ApprovalLevel
 
 

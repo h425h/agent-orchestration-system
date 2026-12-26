@@ -1,6 +1,6 @@
 # agents/specialists.py
-from agents.state import AgentState
 from agents.bedrock_llm import llm, llm_sonnet
+from agents.state import AgentState
 from tools.registry import registry
 
 CODE_FENCE = chr(96) * 3
