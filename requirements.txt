@@ -17,4 +17,5 @@ pypdf>=5.0
 
 # Tests and linting
 pytest>=8.0
+reportlab>=4.0
 ruff>=0.12
