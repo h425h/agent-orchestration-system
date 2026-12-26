@@ -1,5 +1,6 @@
 # agents/graph.py
-from typing import Optional
+import inspect
+from typing import Callable, Optional
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -11,6 +12,8 @@ from agents.reviewer import reviewer_node
 from agents.specialists import coder_node, researcher_node, writer_node
 from agents.state import AgentState
 from agents.supervisor import supervisor_planner
+from eval.tracer import tracer
+from runtime.context import current, role_scope
 
 
 def _thread_id(config: Optional[RunnableConfig]) -> str:
@@ -208,21 +211,35 @@ def route_after_human_gate(state: AgentState) -> str:
 # 3. Assembling the State Machine Graph
 # ---------------------------------------------------------
 
+def traced(name: str, node: Callable) -> Callable:
+    """Charge a node's model calls to it and record how long it really took."""
+    takes_config = "config" in inspect.signature(node).parameters
+
+    def run(state: AgentState, config: RunnableConfig) -> dict:
+        with role_scope(name), tracer.span(_thread_id(config), f"node_{name}", agent_role=name) as span:
+            update = node(state, config) if takes_config else node(state)
+            mine = [c for c in current().calls if c.role == name]
+            span.attributes["llm_calls_so_far"] = len(mine)
+            return update
+
+    return run
+
+
 def create_agent_graph(checkpointer: Optional[BaseCheckpointSaver] = None):
     workflow = StateGraph(AgentState)
 
     # Register Nodes
-    workflow.add_node("supervisor", supervisor_planner)
-    workflow.add_node("plan_gate", plan_gate_node)
-    workflow.add_node("dispatcher", dispatcher_node)
-    workflow.add_node("researcher", researcher_node)
-    workflow.add_node("coder", coder_node)
-    workflow.add_node("writer", writer_node)
-    workflow.add_node("reviewer", reviewer_node)
-    workflow.add_node("commit", commit_node)
-    workflow.add_node("human_review_gate", human_review_gate_node)
-    workflow.add_node("increment_error", update_error_counter)
-    workflow.add_node("human_escalation", human_escalation_node)
+    workflow.add_node("supervisor", traced("supervisor", supervisor_planner))
+    workflow.add_node("plan_gate", traced("plan_gate", plan_gate_node))
+    workflow.add_node("dispatcher", traced("dispatcher", dispatcher_node))
+    workflow.add_node("researcher", traced("researcher", researcher_node))
+    workflow.add_node("coder", traced("coder", coder_node))
+    workflow.add_node("writer", traced("writer", writer_node))
+    workflow.add_node("reviewer", traced("reviewer", reviewer_node))
+    workflow.add_node("commit", traced("commit", commit_node))
+    workflow.add_node("human_review_gate", traced("human_review_gate", human_review_gate_node))
+    workflow.add_node("increment_error", traced("increment_error", update_error_counter))
+    workflow.add_node("human_escalation", traced("human_escalation", human_escalation_node))
 
     # 1. Entry point -> Supervisor -> Plan Gate
     workflow.set_entry_point("supervisor")

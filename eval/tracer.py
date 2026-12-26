@@ -1,4 +1,5 @@
 # eval/tracer.py
+import contextlib
 import time
 import uuid
 from typing import Any, Dict, List, Optional
@@ -69,6 +70,17 @@ class OrchestrationTracer:
         if error_message:
             span.events.append({"event": "error", "message": error_message, "time": time.time()})
         return span
+
+    @contextlib.contextmanager
+    def span(self, trace_id: str, name: str, **kwargs):
+        """Time a block. Works for nodes that run in parallel, and marks the span on an exception."""
+        span = self.start_span(trace_id, name, **kwargs)
+        try:
+            yield span
+        except BaseException as exc:
+            self.end_span(span.span_id, status="error", error_message=f"{type(exc).__name__}: {exc}"[:500])
+            raise
+        self.end_span(span.span_id)
 
     def get_trace_tree(self, trace_id: str) -> List[Dict[str, Any]]:
         """Returns ordered execution spans formatted for inspection and visualization."""

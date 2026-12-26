@@ -3,7 +3,6 @@ import time
 import uuid
 
 from agents.approval_queue import ReviewDecision, approval_queue
-from agents.bedrock_llm import usage_collector
 from agents.escalation import ApprovalLevel, EscalationReason
 from agents.graph import create_agent_graph
 from agents.resumption import resume_with_human_decision
@@ -12,6 +11,7 @@ from eval.cost_tracker import cost_tracker
 from eval.tracer import tracer
 from memory.checkpointer import get_sqlite_checkpointer
 from memory.semantic_store import semantic_memory
+from runtime.context import current
 
 
 def run_portfolio_showcase():
@@ -73,11 +73,6 @@ def run_portfolio_showcase():
             span = tracer.start_span(demo_thread, f"node_{node_name}", parent_span_id=root_span.span_id)
             tracer.end_span(span.span_id, status="success")
 
-            cost_tracker.record_calls(
-                run_id=demo_thread,
-                agent_role=node_name,
-                calls=usage_collector.drain(),
-            )
 
     # -------------------------------------------------------------
     # STAGE 3: Human-in-the-Loop Escalation & Resumption
@@ -123,6 +118,7 @@ def run_portfolio_showcase():
     # STAGE 4: Observability & Cost Accounting Summary
     # -------------------------------------------------------------
     print("\n[STAGE 4] Telemetry & Cost Accounting Summary:")
+    cost_tracker.record_run(demo_thread, current().calls)
     summary = cost_tracker.get_run_summary(demo_thread)
     trace_tree = tracer.get_trace_tree(demo_thread)
 

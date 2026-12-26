@@ -5,9 +5,12 @@ singletons (Bedrock clients, ChromaDB store) are created in an offline-safe, iso
 import os
 import tempfile
 
-os.environ.setdefault("AWS_REGION", "us-west-2")
-os.environ.setdefault("AWS_ACCESS_KEY_ID", "test")
-os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test")
+os.environ["AWS_REGION"] = "us-east-1"
+# Overwrite, not setdefault: a developer's real keys must never reach the test suite.
+os.environ["AWS_ACCESS_KEY_ID"] = "test"
+os.environ["AWS_SECRET_ACCESS_KEY"] = "test"
+os.environ.pop("AWS_BEARER_TOKEN_BEDROCK", None)
+os.environ.pop("LLM_CACHE", None)
 
 # Singletons create orchestrator_chroma/ and *.db files relative to the cwd.
 os.chdir(tempfile.mkdtemp(prefix="orchestrator_tests_"))
@@ -67,8 +70,6 @@ socket.socket.connect = _offline_connect
 @pytest.fixture(autouse=True)
 def _clean_shared_state():
     from agents.approval_queue import approval_queue
-    from agents.bedrock_llm import usage_collector
     approval_queue.clear()
-    usage_collector.drain()
     yield
     approval_queue.clear()
