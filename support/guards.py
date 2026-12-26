@@ -56,6 +56,12 @@ def customer_gave(kind: str, value: str, said: str) -> bool:
     return _squash(value) in _squash(said)
 
 
+HAND_OVER_QUESTION = (
+    "Handing over is the last resort. List everything the customer asked for. For each item, have you searched for a procedure "
+    "you can carry out yourself? If not, search now and do it. Repeat the transfer if a document tells you to, or if no "
+    "document covers the request and the customer wants a person. Do not guess an answer instead.")
+
+
 @dataclass
 class CaseFile:
     """What has actually been said, read and done in one conversation."""
@@ -63,7 +69,7 @@ class CaseFile:
     read: str = ""                    # policy documents shown to the agent
     records: str = ""                 # results returned by the bank's tools
     verified: bool = False
-    questioned_hand_over: bool = False
+    questioned: Set[str] = field(default_factory=set)  # actions the agent was already asked to think twice about
     unlocked: Set[str] = field(default_factory=set)
     blocked: List[Dict[str, str]] = field(default_factory=list)
 
@@ -103,12 +109,6 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
         return ("The customer is not verified. Look them up, confirm two of date of birth, email, phone "
                 "number and address, then call log_verification.")
 
-    if name == HAND_OVER and not case.questioned_hand_over:
-        case.questioned_hand_over = True  # asked once; a second attempt goes through
-        return ("Handing over is the last resort. List everything the customer asked for. For each item, have you "
-                "searched for a procedure you can carry out yourself? If not, search now and do it. Transfer again only "
-                "if a document tells you to, or if no document covers the request.")
-
     if name == VERIFY:
         given_by_customer = [f for f in IDENTITY if customer_gave(f, given.get(f, ""), case.said)]
         if len(given_by_customer) < 2:
@@ -127,3 +127,11 @@ def check(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
     if invented:
         return f"No tool result or message contains {', '.join(invented)}. Look the id up instead of guessing it."
     return None
+
+
+def question(call: Dict[str, Any], case: CaseFile) -> Optional[str]:
+    """Something to think about once before handing over. The same call goes through the second time."""
+    if call["name"] != HAND_OVER or HAND_OVER in case.questioned:
+        return None
+    case.questioned.add(HAND_OVER)
+    return HAND_OVER_QUESTION

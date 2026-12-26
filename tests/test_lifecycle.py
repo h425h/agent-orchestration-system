@@ -7,7 +7,7 @@ from lifecycle import cases, gate
 from lifecycle.__main__ import main
 from lifecycle.cases import Case, Expectation
 from lifecycle.releases import Registry, ReleaseError, build, current
-from support.agent import SupportAgent
+from support.agent import SEARCH, SupportAgent
 from support.knowledge import Knowledge
 from tests.test_support import DOCS, Script, well_formed
 
@@ -63,13 +63,13 @@ def agent(*replies):
 
 
 def test_a_case_replays_the_past_and_judges_the_next_turn():
-    good, model = agent([("balance", {})], "Your balance is zero.")
+    good, model = agent([(SEARCH, {"query": "close"})], [("balance", {})], "Your balance is zero.")
     assert cases.run(CASE, good)["passed"]
     for prompt in model.prompts:
         well_formed(prompt)
     assert cases.replay(CASE).case.verified and "u77" in cases.replay(CASE).case.records
 
-    lazy, _ = agent("Done!")
+    lazy, _ = agent("Done!", "Done!")
     assert cases.run(CASE, lazy)["problems"] == ["did not call balance", "did not say /zero/"]
     # The hand-over is questioned once, then goes through: the case must still see it.
     gave_up, _ = agent([("transfer_to_human_agents", {})], [("transfer_to_human_agents", {})])

@@ -4,6 +4,8 @@ from typing import Dict, Iterable, List
 from rag.chunking import Document
 from rag.index import Index
 
+MAX_TOPIC_DOCUMENTS = 14  # the most the agent may read in one go
+
 
 class Knowledge:
     """
@@ -36,9 +38,14 @@ class Knowledge:
         A table of contents for the prompt. Search finds what the agent asks for; this shows what exists,
         so it can compare every product and knows which procedures it is able to carry out.
         """
-        lines = [f"{topic} ({len(documents)})" for topic, documents in self.topics().items()]
-        procedures = sorted(d.title for d in self.documents.values() if d.metadata.get("kind") == "procedure")
+        lines = []
+        for topic, documents in self.topics().items():
+            lines.append(f"{topic} ({len(documents)})")
+            if len(documents) > MAX_TOPIC_DOCUMENTS:  # too big to read at once, so show what is inside
+                lines += [f"  - {d.title}" for d in documents]
+        procedures = sorted(d.title for d in self.documents.values() if d.metadata.get("kind") == "procedure"
+                            and len(self.topics().get(d.metadata.get("topic"), [])) <= MAX_TOPIC_DOCUMENTS)
         parts = ["Topics, with their number of documents:\n" + "\n".join(lines)] if lines else []
         if procedures:
-            parts.append("Documents with a procedure that uses a tool:\n" + "\n".join(procedures))
+            parts.append("Internal documents on other topics:\n" + "\n".join(procedures))
         return "\n\n".join(parts)

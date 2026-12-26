@@ -8,12 +8,13 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check
-from support.knowledge import Knowledge
+from runtime.context import role_scope
+from support.guards import CALL, UNLOCK, VERIFY, CaseFile, check, question
+from support.knowledge import MAX_TOPIC_DOCUMENTS, Knowledge
+from support.specialists import Comparer
 
-SEARCH, READ = "KB_search", "KB_read_topic"
-MAX_INNER_STEPS = 10
-MAX_TOPIC_DOCUMENTS = 14
+SEARCH, READ, COMPARE = "KB_search", "KB_read_topic", "KB_compare"
+MAX_INNER_STEPS = 12
 
 KNOWLEDGE_TOOLS = [
     {"toolSpec": {"name": SEARCH, "description": "Search the knowledge base. Returns the best matching documents in full.",
@@ -31,8 +32,9 @@ How to work:
 - The customer sees only messages you write without a tool call. Text next to a tool call is a private note.
 - Before you act or advise, search the knowledge base for the procedure, and search again for each new product,
   rule or tool it mentions. Read eligibility rules, limits and exceptions before you recommend anything.
-- To recommend or compare products, first list every candidate topic in the table of contents, then check each one's
-  fees, rates and eligibility. Never say a product or option does not exist because one search missed it.
+- To recommend or compare products, first ask what matters most to the customer if it is not clear, such as the lowest fee, and get
+  their numbers. Then call KB_compare and follow its result. If it answers with questions, ask the customer and call it again.
+  Never say an option does not exist because one search missed it.
 - Before you recommend a product, ask the customer about each eligibility requirement its documents list, such as a
   subscription, and tell them what an application must state.
 - When a restriction has already ended or a requirement is met, say so plainly and say what the customer can do now.
@@ -41,9 +43,26 @@ How to work:
 - When a request has several parts, finish every part. When a procedure has several steps, do every step, in order.
 - Use exact names, ids, amounts and dates from tool results and documents. Work out any sum step by step.
 - Collect every fact the procedure needs from the customer before a call that changes something.
+- A document about the customer's exact situation comes before general guidance. That includes how to handle repeated
+  requests for a person: count the requests and follow the document from the first one.
+- When you check records for errors, check every record, one by one, and report every error.
 - Do only what the customer asked for and the policy allows. Do not offer extra actions.
 - If a call is blocked or fails, read the reason and fix the cause. Do not repeat it unchanged.
 - Keep messages short: one question or one clear answer at a time."""
+
+
+COMPARE_TOOL = {"toolSpec": {
+    "name": COMPARE,
+    "description": "Ask a specialist which product or combination is best for this customer. It reads every document about the product "
+                   "families you name, including promotions and rules that apply across products, and does the sums. Use it for every "
+                   "recommendation or comparison, once you know the customer's requirements and numbers. Families: {families}.",
+    "inputSchema": {"json": {"type": "object", "required": ["families", "question"], "properties": {
+        "families": {"type": "array", "items": {"type": "string"}},
+        "question": {"type": "string", "description": "Everything known about the customer: requirements, amounts, age, products they "
+                                                      "already have and since when, today's date, and what they want to maximise."}}}}}}
+
+SEARCH_FIRST = ("<system>The customer has not seen a reply yet. First search the knowledge base for internal procedures about "
+                "this kind of request, then reply. If the customer has only said hello, just reply.</system>")
 
 
 @dataclass
@@ -59,6 +78,7 @@ class Conversation:
     case: CaseFile = field(default_factory=CaseFile)
     searches: List[Dict[str, Any]] = field(default_factory=list)
     shown: set = field(default_factory=set)
+    reminded: bool = False
     # Results already known for the tool calls of the last reply, waiting for the rest.
     held: Dict[str, str] = field(default_factory=dict)
     asked: List[Dict[str, Any]] = field(default_factory=list)
@@ -66,9 +86,14 @@ class Conversation:
 
 class SupportAgent:
     def __init__(self, model, tools: List[Dict[str, Any]], policy: str, knowledge: Optional[Knowledge] = None,
-                 guards: bool = True, instructions: str = INSTRUCTIONS):
+                 guards: bool = True, instructions: str = INSTRUCTIONS, comparer: Optional[Comparer] = None):
         """`tools` are Converse toolSpecs. Without `knowledge`, KB_search is passed on like any other tool."""
+        self.comparer = comparer
         if knowledge:
+            if comparer:
+                spec = COMPARE_TOOL["toolSpec"]
+                families = ", ".join(comparer.families())
+                tools = [{"toolSpec": {**spec, "description": spec["description"].format(families=families)}}, *tools]
             tools = [*KNOWLEDGE_TOOLS, *(t for t in tools if t["toolSpec"]["name"] != SEARCH)]
         self.model, self.tools, self.knowledge, self.guards = model, tools, knowledge, guards
         self.offered = {t["toolSpec"]["name"] for t in tools}
@@ -104,6 +129,11 @@ class SupportAgent:
         for _ in range(MAX_INNER_STEPS):
             reply = self.model.converse(talk.turns, system_prompt=self.system, tools=self.tools, max_tokens=2000,
                                         cache_prompt=True)
+            if not reply.tool_calls and self.guards and self.knowledge and not talk.searches and not talk.reminded:
+                # An answer written before any document was read can only be a guess.
+                talk.reminded = True
+                _add(talk.turns, "user", [{"text": SEARCH_FIRST}])
+                continue
             if not reply.tool_calls:
                 text = reply.text or "Is there anything else I can help you with?"
                 _add(talk.turns, "assistant", [{"text": text}])
@@ -113,16 +143,19 @@ class SupportAgent:
             outgoing = []
             verifying = False
             for call in reply.tool_calls:
+                if call["name"] == COMPARE and self.comparer:
+                    talk.held[call["toolUseId"]] = self._compare(talk, call.get("input") or {})
+                    continue
                 if call["name"] in (SEARCH, READ) and self.knowledge:
                     talk.held[call["toolUseId"]] = self._look_up(talk, call["name"], call.get("input") or {})
                     continue
                 # A verification that passed its own check counts for the calls that follow it in this reply.
                 before, talk.case.verified = talk.case.verified, talk.case.verified or verifying
-                reason = self._unknown_tool(call) or check(call, talk.case) if self.guards else None
+                reason = (self._unknown_tool(call) or check(call, talk.case) or question(call, talk.case)) if self.guards else None
                 talk.case.verified = before
                 if reason:
                     talk.case.blocked.append({"tool": call["name"], "reason": reason})
-                    talk.held[call["toolUseId"]] = f"Blocked, not run: {reason}"
+                    talk.held[call["toolUseId"]] = f"Not run. {reason}"
                     continue
                 verifying = verifying or call["name"] == VERIFY
                 outgoing.append(call)
@@ -139,6 +172,15 @@ class SupportAgent:
             return ""
         return (f"You have no tool called '{call['name']}'. If a policy document names it, unlock it with "
                 f"{UNLOCK} and run it with {CALL}.")
+
+    def _compare(self, talk: Conversation, given: Dict[str, Any]) -> str:
+        families = given.get("families") or []
+        families = [families] if isinstance(families, str) else [str(f) for f in families]
+        with role_scope("comparer"):
+            answer = self.comparer.compare(families, str(given.get("question") or ""))
+        talk.searches.append({"query": f"compare {families}", "found": [d.doc_id for d in self.comparer.documents(families)]})
+        talk.case.read += f"\n{answer}"
+        return answer
 
     def _answer_calls(self, talk: Conversation) -> None:
         """Converse wants every call of a reply answered together, in one user turn."""
@@ -185,7 +227,7 @@ def greet(talk: Conversation, text: str) -> None:
     _add(talk.turns, "assistant", [{"text": text}])
 
 
-def readable(talk: Conversation) -> str:
+def readable(talk: Conversation, limit: int = 600) -> str:
     """The whole conversation, for a person reviewing it."""
     lines = []
     for turn in talk.turns:
@@ -195,5 +237,5 @@ def readable(talk: Conversation) -> str:
             elif "toolUse" in block:
                 lines.append(f"  -> {block['toolUse']['name']} {json.dumps(block['toolUse'].get('input'), ensure_ascii=False)}")
             elif "toolResult" in block:
-                lines.append(f"  <- {block['toolResult']['content'][0]['text'][:600]}")
+                lines.append(f"  <- {block['toolResult']['content'][0]['text'][:limit]}")
     return "\n".join(lines)

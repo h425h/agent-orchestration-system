@@ -11,7 +11,9 @@ It is hard: on tau-bench's own leaderboard in December 2026, Claude Sonnet 4.5 s
 |---|---|
 | Rules in code (`support/guards.py`) | A prompt is a request. No account access before verification, no verification without two details the customer really gave, no tool names or ids that appear in no document or result, and one challenge before handing over to a person |
 | Whole documents (`support/knowledge.py`) | Passages are matched, but the full procedure is returned, so eligibility rules are not cut off |
-| A table of contents and topic reading | Search finds what you ask for. "Which card is best?" also needs the cards nobody mentioned |
+| A table of contents | Search finds what you ask for. The agent also needs to know what exists |
+| Search before the first answer | An answer written before any document was read is a guess, so code sends it back |
+| A comparison specialist (`support/specialists.py`) | "Which is best?" needs every product, plus promotions and rules that cut across them. A separate model call reads the whole product family (up to 70,000 tokens), does the sums, and returns only the result |
 
 ## Results
 
@@ -26,7 +28,22 @@ It is hard: on tau-bench's own leaderboard in December 2026, Claude Sonnet 4.5 s
 The replay treats the whole database as already read, so an id counts as invented only if it exists nowhere. In a live
 conversation the check is stricter: the agent must have seen the id.
 
-**Live pilot, Claude Haiku 4.5, one attempt per task.** Seven tasks were drawn at random from those with at most five
+**What was tried on the practice tasks** (Claude Sonnet 4.6, one attempt per task, [numbers](../evals/results/tau_practice.json)). The first
+version solved 14 of 32: 8 of the 11 tasks studied during development, but only 6 of the other 21. That gap is why practice results are not
+used as evidence. Changes were then tested mostly on the failures:
+
+| Change | Result | Decision |
+|---|---|---|
+| The agent checks its own work before each action | With constant thinking and search-first, 2 of 10 failures solved, about twice the cost | Dropped |
+| A separate reviewer checks each action | It objected to correct actions, because it saw only part of the evidence. Two tasks that used to pass failed | Removed |
+| A comparison specialist | Solved two tasks every earlier version had failed, one of them labelled "hard mode" by tau-bench | Kept |
+| Search before the first answer | Fixes answers given without reading anything | Kept |
+
+These are small samples and the changes overlap, so they guided decisions and prove nothing.
+
+**Not measured yet: the final comparison.** 64 unseen tasks (`evals/tau_split.json`), our agent against tau-bench's own agent on the same model.
+
+**First pilot, Claude Haiku 4.5, an earlier version, one attempt per task.** Seven tasks were drawn at random from those with at most five
 reference actions, before the final changes, and were not looked at until the agent was frozen:
 
 | Agent | Solved | 95% interval | Required documents read | Cost per conversation |
@@ -51,7 +68,9 @@ Needs Python 3.12 or 3.13, and AWS keys in `.env` for live runs.
 git clone --depth 1 https://github.com/sierra-research/tau2-bench ../tau2-bench
 pip install -e "../tau2-bench[knowledge]" -r requirements.txt
 python -m evals.guards                                             # free
+export LLM_CACHE=replies.db                                        # an interrupted run continues where it stopped
 python -m evals.tau_bench --agent stock ours --tasks 036 046       # about $0.08 per conversation on Haiku 4.5
+python -m evals.tau_bench --agent stock ours --tasks unseen --model global.anthropic.claude-sonnet-4-6   # the final comparison, about $45
 python -m evals.tau_bench --tasks x --report                       # the table
 ```
 

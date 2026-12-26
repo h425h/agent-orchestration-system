@@ -30,10 +30,13 @@ from runtime.context import Budget, BudgetExceeded, Paused, RunContext, role_sco
 from runtime.spend import LifetimeCapReached
 from support.agent import Conversation, SupportAgent, greet, readable
 from support.knowledge import Knowledge
+from support.specialists import Comparer
 
 DOMAIN = "banking_knowledge"
 PROVIDER = "metered"
-AGENTS = ("stock", "ours", "ours-no-guards", "ours-stock-search")
+FAMILIES = ("business checking accounts", "business credit cards", "business savings accounts", "buy now pay later",
+            "checking accounts", "credit cards", "savings accounts")
+AGENTS = ("stock", "ours", "ours-no-comparer", "ours-no-guards")
 MAX_USD = 3.00  # per conversation; running out counts as a failed task
 
 
@@ -73,14 +76,21 @@ def to_specs(tools: Optional[List[dict]]) -> List[dict]:
 def install_provider(model: BedrockLLM, customer: Optional[BedrockLLM] = None) -> None:
     """Teach litellm, which tau-bench uses, to reach Bedrock through our client."""
     import litellm
+    reasoning: Dict[str, List[dict]] = {}
 
     class Metered(litellm.CustomLLM):
         def completion(self, *args, **kwargs):
             system, turns, specs = to_converse(kwargs["messages"], (kwargs.get("optional_params") or {}).get("tools"))
             role = kwargs["model"].split("/")[-1]
+            for turn in turns if role == "agent" else []:
+                if turn["role"] == "assistant":  # tau-bench drops the reasoning; Claude wants it back with its tool calls
+                    turn["content"][:0] = next((reasoning[b["toolUse"]["toolUseId"]] for b in turn["content"]
+                                                if "toolUse" in b and b["toolUse"]["toolUseId"] in reasoning), [])
             with role_scope(role):
                 speaker = customer if customer and role == "customer" else model
                 reply = speaker.converse(turns, system_prompt=system, tools=specs, max_tokens=2000, cache_prompt=True)
+            if kept := [b for b in reply.message["content"] if "reasoningContent" in b]:
+                reasoning.update({c["toolUseId"]: kept for c in reply.tool_calls})
             calls = [{"id": c["toolUseId"], "type": "function",
                       "function": {"name": c["name"], "arguments": json.dumps(c.get("input") or {})}} for c in reply.tool_calls]
             # An empty message is invalid in tau-bench and would end the run as a crash.
@@ -101,7 +111,7 @@ def bank_documents() -> List[Document]:
         # "doc_credit_cards_gold_rewards_card_001" -> "credit cards gold rewards card"
         topic = re.sub(r"^doc_|_\d+$", "", d.id).replace("_", " ")
         names_a_tool = re.search(r"\b[a-z]+(?:_[a-z]+)+_\d{4}\b", d.content)
-        documents.append(Document(d.id, d.title, d.content, {"topic": topic, "kind": "procedure" if names_a_tool else "guide"}))
+        documents.append(Document(d.id, d.title, d.content, {"topic": topic, "family": next((f for f in FAMILIES if topic.startswith(f)), ""), "kind": "procedure" if names_a_tool or "Internal" in d.title else "guide"}))
     return documents
 
 
@@ -115,7 +125,7 @@ def bank_setup() -> tuple:
     return to_specs([t.openai_schema for t in bank.get_tools()]), bank.get_policy()
 
 
-def register_agents(model: BedrockLLM) -> None:
+def register_agents(model: BedrockLLM, specialist: Optional[BedrockLLM] = None) -> None:
     from tau2.agent.base_agent import HalfDuplexAgent
     from tau2.data_model.message import AssistantMessage, MultiToolMessage, ToolCall, ToolMessage
     from tau2.registry import registry
@@ -123,10 +133,11 @@ def register_agents(model: BedrockLLM) -> None:
     knowledge = Knowledge(bank_documents())
 
     class Bridge(HalfDuplexAgent[Conversation]):
-        def __init__(self, tools, domain_policy, own_search: bool, guards: bool):
+        def __init__(self, tools, domain_policy, comparer: bool, guards: bool):
             super().__init__(tools=tools, domain_policy=domain_policy)
             self._agent = SupportAgent(model, to_specs([t.openai_schema for t in tools]), domain_policy,
-                                       knowledge if own_search else None, guards)
+                                       knowledge, guards,
+                                       comparer=Comparer(specialist or model, knowledge) if comparer else None)
 
         def get_init_state(self, message_history=None) -> Conversation:
             talk = Conversation()
@@ -145,21 +156,21 @@ def register_agents(model: BedrockLLM) -> None:
             calls = [ToolCall(id=c["toolUseId"], name=c["name"], arguments=c.get("input") or {}) for c in turn.calls]
             return AssistantMessage(role="assistant", content=turn.text or None, tool_calls=calls or None), state
 
-    for name, own_search, guards in (("ours", True, True), ("ours-no-guards", True, False), ("ours-stock-search", False, True)):
-        def build(tools, domain_policy, own_search=own_search, guards=guards, **kwargs):
-            return Bridge(tools, domain_policy, own_search, guards)
+    for name, comparer, guards in (("ours", True, True), ("ours-no-comparer", False, True), ("ours-no-guards", True, False)):
+        def build(tools, domain_policy, comparer=comparer, guards=guards, **kwargs):
+            return Bridge(tools, domain_policy, comparer, guards)
         registry._agent_factories.pop(name, None)  # registering twice is an error there; here the last model wins
         registry.register_agent_factory(build, name)
 
 
 # ---- running and recording ----
 
-def fingerprint(agent: str, model_id: str, customer_id: str = "") -> str:
+def fingerprint(agent: str, model_id: str, customer_id: str = "", thinking: bool = False) -> str:
     """Changes whenever anything that shapes the agent's behaviour changes, so old results are not reused."""
     root = Path(__file__).resolve().parent.parent
-    files = [] if agent == "stock" else [root / "support/agent.py", root / "support/guards.py", root / "support/knowledge.py",
+    files = [] if agent == "stock" else [root / "support/agent.py", root / "support/guards.py", root / "support/knowledge.py", root / "support/specialists.py",
                                          root / "rag/index.py", root / "rag/chunking.py", root / "rag/tokens.py"]
-    digest = hashlib.sha256(f"{agent}|{model_id}|{customer_id or model_id}".encode())
+    digest = hashlib.sha256(f"{agent}|{model_id}|{customer_id or model_id}{'|thinking' if thinking else ''}".encode())
     for path in files:
         digest.update(path.read_bytes())
     return digest.hexdigest()[:10]
@@ -170,11 +181,11 @@ def run_one(agent: str, task, trial: int, model: BedrockLLM, max_usd: float = MA
     from tau2.runner import run_single_task
 
     _here.talk = None
-    version = fingerprint(agent, model.model_id, customer_id)
+    version = fingerprint(agent, model.model_id, customer_id, model.thinking)
     run = RunContext(f"tau-{agent}-{task.id}-{trial}-{uuid.uuid4().hex[:6]}", Budget(max_usd=max_usd, max_calls=400),
                      resume_key=f"{version}/{task.id}/{trial}")
     row: Dict[str, Any] = {"agent": agent, "task": task.id, "trial": trial, "model": model.model_id,
-                           "customer": customer_id or model.model_id, "version": version, "reward": 0.0}
+                           "customer": customer_id or model.model_id, "thinking": model.thinking, "version": version, "reward": 0.0}
     started = time.time()
     with run_scope(run):
         try:
@@ -243,8 +254,8 @@ def summary(rows: List[Dict[str, Any]]) -> str:
             by_task.setdefault(r["task"], []).append(r["reward"] >= 1)
         repeated = [v for v in by_task.values() if len(v) > 1]
         every = f"{sum(map(all, repeated))}/{len(repeated)}" if repeated else "one trial"
-        # Only the agent's own calls: the simulated customer is a cost of testing, not of serving.
-        spent = sum(r["usd"].get("agent", 0) for r in mine)
+        # Not the simulated customer: that is a cost of testing, not of serving.
+        spent = sum(usd for r in mine for role, usd in r["usd"].items() if role != "customer")
         low, high = wilson(solved, len(mine))
         per_solved = f"${spent / solved:.3f}" if solved else "none solved"
         lines.append(f"| {agent} | {solved}/{len(mine)} | {low:.0%} to {high:.0%} | {every} | ${spent / len(mine):.3f} | {per_solved} |")
@@ -260,6 +271,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--tasks", nargs="+", required=True, help="task numbers such as 001 036, or practice, or unseen")
     parser.add_argument("--model", default=MODEL_FAST, help="model for the agent")
     parser.add_argument("--customer-model", default="", help="model for the simulated customer; the agent's model if not given")
+    parser.add_argument("--thinking", action="store_true", help="let the agent think before every reply (both agents). Our comparer always does")
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--stop-after", type=float, default=float("inf"), help="pause after this many seconds")
@@ -279,13 +291,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     tasks = get_tasks(DOMAIN, task_ids=[f"task_{n}" for n in numbers])
     deadline = time.time() + args.stop_after
     customer_id = args.customer_model or args.model
-    model, customer = BedrockLLM(args.model, pause_at=deadline), BedrockLLM(customer_id, pause_at=deadline)
+    model, customer = BedrockLLM(args.model, pause_at=deadline, thinking=args.thinking), BedrockLLM(customer_id, pause_at=deadline)
     install_provider(model, customer)
-    register_agents(model)
+    register_agents(model, BedrockLLM(args.model, pause_at=deadline, thinking=True))
 
     done = {(r["agent"], r["task"], r["trial"], r["version"]) for r in load_rows(path) if "not_scored" not in r}
     wanted = [(agent, task, trial) for trial in range(args.trials) for task in tasks for agent in args.agent
-              if (agent, task.id, trial, fingerprint(agent, model.model_id, customer_id)) not in done]
+              if (agent, task.id, trial, fingerprint(agent, model.model_id, customer_id, args.thinking)) not in done]
     print(f"{len(wanted)} conversations to run. Project spending so far: ${project_ledger().total():.3f}")
     lock = threading.Lock()
 
