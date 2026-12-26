@@ -45,7 +45,23 @@ class _FakeEmbedding(chromadb.EmbeddingFunction):
 
 embedding_functions.DefaultEmbeddingFunction = _FakeEmbedding
 
+import socket
+
 import pytest
+
+_real_connect = socket.socket.connect
+
+
+def _offline_connect(self, address):
+    """The suite must pass with no network. Only local sockets are allowed."""
+    if self.family == getattr(socket, "AF_UNIX", None):
+        return _real_connect(self, address)
+    if isinstance(address, tuple) and address[0] in ("127.0.0.1", "::1", "localhost"):
+        return _real_connect(self, address)
+    raise RuntimeError(f"test tried to open a network connection to {address!r}")
+
+
+socket.socket.connect = _offline_connect
 
 
 @pytest.fixture(autouse=True)

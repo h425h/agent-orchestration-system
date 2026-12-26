@@ -1,16 +1,17 @@
 # demo.py
 import time
 import uuid
-from agents.graph import create_agent_graph
-from agents.state import AgentState
+
+from agents.approval_queue import ReviewDecision, approval_queue
 from agents.bedrock_llm import usage_collector
-from agents.approval_queue import approval_queue, ReviewDecision
 from agents.escalation import ApprovalLevel, EscalationReason
+from agents.graph import create_agent_graph
 from agents.resumption import resume_with_human_decision
+from agents.state import AgentState
+from eval.cost_tracker import cost_tracker
+from eval.tracer import tracer
 from memory.checkpointer import get_sqlite_checkpointer
 from memory.semantic_store import semantic_memory
-from eval.tracer import tracer
-from eval.cost_tracker import cost_tracker
 
 
 def run_portfolio_showcase():
@@ -66,7 +67,7 @@ def run_portfolio_showcase():
 
     step_count = 0
     for event in app.stream(initial_state, config=config):
-        for node_name, updates in event.items():
+        for node_name, _updates in event.items():
             step_count += 1
             print(f"  → Node Completed [{step_count:02d}]: {node_name}")
             span = tracer.start_span(demo_thread, f"node_{node_name}", parent_span_id=root_span.span_id)

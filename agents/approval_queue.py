@@ -1,8 +1,9 @@
 # agents/approval_queue.py
-import uuid
 import datetime
+import uuid
 from enum import Enum
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel, Field
 
 from agents.escalation import ApprovalLevel, EscalationReason

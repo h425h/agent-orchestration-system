@@ -1,10 +1,12 @@
 # ui/trace_explorer.py
-import streamlit as st
 import time
 import uuid
-from eval.tracer import tracer
+
+import streamlit as st
+
 from eval.cost_tracker import cost_tracker
 from eval.replay import replay_debugger
+from eval.tracer import tracer
 
 
 def render_trace_explorer():

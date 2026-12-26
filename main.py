@@ -1,15 +1,16 @@
 # main.py
-import uuid
 import time
+import uuid
+
 from dotenv import load_dotenv
 
+from agents.bedrock_llm import usage_collector
 from agents.graph import create_agent_graph
 from agents.state import AgentState
-from agents.bedrock_llm import usage_collector
+from eval.cost_tracker import cost_tracker
+from eval.tracer import tracer
 from memory.checkpointer import get_sqlite_checkpointer
 from memory.semantic_store import semantic_memory
-from eval.tracer import tracer
-from eval.cost_tracker import cost_tracker
 
 load_dotenv()
 

@@ -1,9 +1,9 @@
 # agents/supervisor.py
 import json
-from agents.state import AgentState, ExecutionPlan
-from agents.bedrock_llm import llm
-from memory.semantic_store import semantic_memory
 
+from agents.bedrock_llm import llm
+from agents.state import AgentState, ExecutionPlan
+from memory.semantic_store import semantic_memory
 
 SUPERVISOR_SYSTEM_PROMPT = """You are an expert AI Supervisor and Project Manager in an autonomous multi-agent system.
 Your job is to decompose complex user tasks into a structured, dependency-aware execution plan.

@@ -1,7 +1,7 @@
 # test_failure_recovery.py
-from tools.registry import registry
 from agents.graph import route_after_review
 from agents.state import AgentState
+from tools.registry import registry
 
 
 def test_tool_exception_handling():

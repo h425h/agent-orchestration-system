@@ -1,7 +1,9 @@
 # agents/state.py
 import operator
-from typing import TypedDict, Annotated, List, Optional, Dict, Any, Literal
+from typing import Annotated, Any, Dict, List, Literal, Optional, TypedDict
+
 from pydantic import BaseModel, Field, model_validator
+
 
 class Subtask(BaseModel):
     """Represents an atomic subtask within the execution plan."""

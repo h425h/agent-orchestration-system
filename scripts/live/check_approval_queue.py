@@ -1,5 +1,5 @@
 # test_approval_queue.py
-from agents.approval_queue import approval_queue, ReviewDecision
+from agents.approval_queue import ReviewDecision, approval_queue
 from agents.escalation import ApprovalLevel, EscalationReason
 from agents.graph import create_agent_graph
 from agents.state import AgentState

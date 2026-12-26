@@ -3,11 +3,11 @@ import json
 import time
 import uuid
 from typing import Any, Dict, List, Optional
+
 import chromadb
 from chromadb.utils import embedding_functions
 
 from agents.bedrock_llm import llm
-
 
 DISTILLATION_PROMPT = """You are a Memory Distillation Agent in an autonomous AI orchestration system.
 Analyze the following completed task execution and extract key learnings to store in long-term semantic memory.

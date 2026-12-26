@@ -1,8 +1,10 @@
 # agents/escalation.py
 import re
 from enum import Enum
-from typing import Optional, Dict, Any, List
+from typing import Any, Dict, Optional
+
 from pydantic import BaseModel, Field
+
 from agents.state import AgentState
 
 
