@@ -1,19 +1,36 @@
 # agents/graph.py
+"""
+The orchestration graph.
+
+    supervisor -> plan_gate -> dispatch -> worker (one per ready subtask, in parallel)
+        ^            |            ^           |
+        '- replan ---'            '- collect <-'
+                                       |
+                                  review_gate (only when a result needs a person)
+
+Gates pause with LangGraph's interrupt(): the run stops where it is, survives a restart, and carries
+on from the same point once someone decides. Each decision answers one ticket and nothing else.
+"""
 import inspect
-from typing import Callable, Optional
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, StateGraph
+from langgraph.types import Command, Send, interrupt
 
-from agents.approval_queue import approval_queue
-from agents.escalation import ApprovalLevel, EscalationPolicy
-from agents.reviewer import reviewer_node
-from agents.specialists import coder_node, researcher_node, writer_node
-from agents.state import AgentState
+from agents.approval_queue import ReviewDecision, approval_queue
+from agents.escalation import ApprovalLevel, EscalationPolicy, EscalationReason
+from agents.reviewer import review
+from agents.specialists import SPECIALISTS
+from agents.state import AgentState, ExecutionPlan, approved, subtask_by_id
 from agents.supervisor import supervisor_planner
 from eval.tracer import tracer
-from runtime.context import current, role_scope
+from runtime.context import role_scope
+
+MAX_ATTEMPTS = 3
+MAX_REPLANS = 2
+STOPPED = "[STOPPED BY REVIEWER]"
 
 
 def _thread_id(config: Optional[RunnableConfig]) -> str:
@@ -22,292 +39,165 @@ def _thread_id(config: Optional[RunnableConfig]) -> str:
 
 
 # ---------------------------------------------------------
-# 1. Management & Gate Nodes
+# Planning
 # ---------------------------------------------------------
 
-def plan_gate_node(state: AgentState, config: RunnableConfig = None) -> dict:
-    """
-    #1. Evaluates supervisor plan against escalation policy before any subtask begins.
-    """
+def plan_gate(state: AgentState, config: RunnableConfig) -> Command:
+    """Pause before any work starts if the plan is risky, uncertain, or the user asked to see it."""
     escalation = EscalationPolicy.check_plan_escalation(state)
-    if escalation:
-        if escalation.level == ApprovalLevel.NOTIFY:
-            # Informational only: record notification without pausing
-            return {"pending_escalation": escalation.model_dump(mode="json")}
+    if escalation is None:
+        return Command(goto="dispatch")
 
-        # Package full context and register review ticket
-        ticket = approval_queue.enqueue(
-            thread_id=_thread_id(config),
-            level=escalation.level,
-            reason=escalation.reason,
-            description=escalation.description,
-            context={
-                "task": state.get("task"),
-                "plan": state.get("plan"),
-                "completed_subtasks": state.get("completed_subtasks", []),
-                "current_subtask_id": state.get("current_subtask_id"),
-            }
-        )
-        return {
-            "pending_escalation": escalation.model_dump(mode="json"),
-            "human_approved": False,
-            "reviewer_feedback": f"Review Ticket Created: {ticket.ticket_id}"
+    ticket = approval_queue.enqueue(
+        thread_id=_thread_id(config), level=escalation.level, reason=escalation.reason,
+        description=escalation.description, context={"task": state["task"], "plan": state["plan"]},
+        key=f"plan:{state.get('replans', 0)}",
+    )
+    answer = interrupt({"ticket_id": ticket.ticket_id, "reason": escalation.reason.value})
+    decision, feedback = ReviewDecision(answer["decision"]), answer.get("feedback")
+
+    if decision == ReviewDecision.REJECTED:
+        if feedback and state.get("replans", 0) < MAX_REPLANS:
+            return Command(goto="supervisor", update={"plan_feedback": feedback, "replans": state.get("replans", 0) + 1})
+        return Command(goto=END, update={"status": "rejected", "final_output": f"{STOPPED} {feedback or 'Plan rejected.'}"})
+    if answer.get("modified_plan"):
+        # A person's edit is validated like the model's: a cycle or typo must not hang the run.
+        plan = ExecutionPlan(**answer["modified_plan"]).model_dump()
+        return Command(goto="dispatch", update={"plan": plan})
+    return Command(goto="dispatch")
+
+
+# ---------------------------------------------------------
+# Doing the work
+# ---------------------------------------------------------
+
+def next_steps(state: AgentState) -> Union[str, List[Send]]:
+    """Start every subtask whose inputs are ready, all at once. Finish when none are left."""
+    done, results = approved(state), state.get("results") or {}
+    ready = []
+    for subtask in state["plan"]["subtasks"]:
+        result = results.get(subtask["id"])
+        if result and result["status"] != "redo":
+            continue
+        if all(dep in done for dep in subtask["dependencies"]):
+            ready.append(Send("worker", {
+                "task": state["task"], "subtask": subtask,
+                "inputs": [done[dep] for dep in subtask["dependencies"]],
+                "feedback": result["feedback"] if result else None,
+            }))
+    return ready or "finish"
+
+
+def worker(job: Dict[str, Any]) -> dict:
+    """
+    Do one subtask: attempt, review, and try again with the reviewer's feedback. A worker sees only
+    the results it depends on, so parallel subtasks cannot pollute each other's context.
+    """
+    subtask, feedback, attempt = job["subtask"], job["feedback"], {}
+    for number in range(1, MAX_ATTEMPTS + 1):
+        with role_scope(subtask["specialist"]):
+            attempt = SPECIALISTS[subtask["specialist"]](job["task"], subtask, job["inputs"], feedback)
+        with role_scope("reviewer"):
+            verdict = review(subtask, attempt)
+        attempt = {
+            "id": subtask["id"], "specialist": subtask["specialist"], "description": subtask["description"],
+            **attempt, "attempts": number, "score": verdict["score"], "feedback": verdict["feedback"],
         }
+        if verdict["verdict"] == "approved":
+            good_enough = verdict["score"] >= EscalationPolicy.QUALITY_SCORE_THRESHOLD
+            return _result(attempt, "approved" if good_enough else "needs_human", EscalationReason.LOW_QUALITY_SCORE)
+        if verdict["verdict"] == "escalate":
+            return _result(attempt, "needs_human", EscalationReason.REVIEWER_UNSURE)
+        feedback = verdict["feedback"]
+    return _result(attempt, "needs_human", EscalationReason.REPEATED_SUBTASK_FAILURE)
 
-    return {"pending_escalation": None}
+
+def _result(attempt: dict, status: str, reason: EscalationReason) -> dict:
+    extra = {} if status == "approved" else {"reason": reason.value}
+    return {"results": {attempt["id"]: {**attempt, "status": status, **extra}}}
 
 
-def dispatcher_node(state: AgentState) -> dict:
+def review_gate(state: AgentState, config: RunnableConfig) -> Command:
     """
-    #2. Evaluates completed subtasks and selects the next runnable subtask.
+    One ticket for each result that needs a person. LangGraph replays answered interrupts in order,
+    so the loop walks the results in a fixed order.
     """
-    plan = state.get("plan", {})
-    subtasks = plan.get("subtasks", [])
-    completed = state.get("completed_subtasks", [])
-    completed_ids = {t["id"] for t in completed}
-
-    for task in subtasks:
-        if task["id"] not in completed_ids:
-            deps_met = all(dep in completed_ids for dep in task.get("dependencies", []))
-            if deps_met:
-                return {
-                    "current_subtask_id": task["id"],
-                    "reviewer_verdict": None,
-                    "reviewer_feedback": None,
-                    "reviewer_score": None,
-                    "candidate_subtask": None,
-                    "error_count": 0,
-                }
-
-    return {"current_subtask_id": None}
-
-
-def commit_node(state: AgentState) -> dict:
-    """
-    Records the specialist's result as completed only after it passed review (and any human gate).
-    Rejected attempts never reach completed_subtasks, so retries cannot create duplicates and
-    unreviewed output cannot feed downstream subtasks.
-    """
-    candidate = state.get("candidate_subtask")
-    if not candidate:
-        return {}
-    update = {"completed_subtasks": [candidate], "candidate_subtask": None}
-    if candidate.get("specialist") == "writer":
-        update["final_output"] = candidate.get("result")
-    return update
-
-
-def human_review_gate_node(state: AgentState, config: RunnableConfig = None) -> dict:
-    """
-    #3. Evaluates deliverable quality and retries to check if execution pause is needed.
-    """
-    escalation = EscalationPolicy.check_execution_escalation(state)
-    if escalation:
-        if escalation.level == ApprovalLevel.NOTIFY:
-            return {"pending_escalation": escalation.model_dump(mode="json")}
-
-        # Package snapshot: task, plan, completed subtasks, active step, proposed deliverable
+    waiting = sorted((r for r in state["results"].values() if r["status"] == "needs_human"), key=lambda r: r["id"])
+    decided: Dict[str, dict] = {}
+    for result in waiting:
+        reason = EscalationReason(result["reason"])
+        gave_up = reason == EscalationReason.REPEATED_SUBTASK_FAILURE
         ticket = approval_queue.enqueue(
-            thread_id=_thread_id(config),
-            level=escalation.level,
-            reason=escalation.reason,
-            description=escalation.description,
-            context={
-                "task": state.get("task"),
-                "plan": state.get("plan"),
-                "completed_subtasks": state.get("completed_subtasks", []),
-                "subtask_id": state.get("current_subtask_id"),
-                "proposed_action": state.get("current_specialist_output"),
-                "reviewer_feedback": state.get("reviewer_feedback"),
-                "reviewer_score": state.get("reviewer_score"),
-            }
+            thread_id=_thread_id(config), reason=reason,
+            level=ApprovalLevel.TAKE_OVER if gave_up else ApprovalLevel.APPROVE_ACTION,
+            description=f"Subtask '{result['id']}' needs a decision: {result['feedback']}",
+            context={"task": state["task"], "subtask": subtask_by_id(state, result["id"]),
+                     "proposed_action": result["result"], "reviewer_feedback": result["feedback"],
+                     "reviewer_score": result["score"], "attempts": result["attempts"]},
+            key=f"result:{result['id']}:{result.get('round', 0)}",
         )
-        return {
-            "pending_escalation": escalation.model_dump(mode="json"),
-            "human_approved": False,
-            "reviewer_feedback": f"Execution Escalated: {ticket.ticket_id}"
-        }
-
-    return {"pending_escalation": None}
-
-
-def human_escalation_node(state: AgentState) -> dict:
-    """
-    #4. Terminal pause node when execution cannot proceed autonomously.
-    """
-    feedback = state.get("reviewer_feedback", "Task paused for human approval.")
-    escalation_msg = f"[HUMAN ESCALATION HALT]: {feedback}"
-    return {
-        "final_output": escalation_msg,
-        "human_approved": False,
-    }
+        answer = interrupt({"ticket_id": ticket.ticket_id, "reason": reason.value})
+        decided[result["id"]] = _apply(result, ReviewDecision(answer["decision"]), answer)
+    stopped = [r for r in decided.values() if r["status"] == "stopped"]
+    if stopped:
+        return Command(goto=END, update={"results": decided, "status": "rejected",
+                                         "final_output": f"{STOPPED} {stopped[0]['id']}: no feedback was given."})
+    return Command(goto="dispatch", update={"results": decided})
 
 
-def update_error_counter(state: AgentState) -> dict:
-    """#5. Increments retry error count."""
-    return {"error_count": state.get("error_count", 0) + 1}
+def _apply(result: dict, decision: ReviewDecision, answer: dict) -> dict:
+    if decision == ReviewDecision.REJECTED:
+        if not answer.get("feedback"):
+            return {**result, "status": "stopped"}
+        return {**result, "status": "redo", "feedback": answer["feedback"], "round": result.get("round", 0) + 1}
+    text = answer.get("modified_output")
+    if decision in (ReviewDecision.MODIFIED, ReviewDecision.TAKEN_OVER) and text:
+        return {**result, "status": "approved", "result": text, "specialist": "human", "feedback": "Written by a person."}
+    return {**result, "status": "approved", "approved_by": "human"}
 
 
-# ---------------------------------------------------------
-# 2. Routing Logic
-# ---------------------------------------------------------
-
-def route_plan_gate(state: AgentState) -> str:
-    """Decides if plan requires human review before dispatching subtasks."""
-    escalation = state.get("pending_escalation")
-    if escalation and escalation.get("level") in [ApprovalLevel.APPROVE_PLAN, ApprovalLevel.APPROVE_ACTION]:
-        if not state.get("human_approved", False):
-            return "human_escalation"
-    return "dispatcher"
+def after_workers(state: AgentState) -> str:
+    return "review_gate" if any(r["status"] == "needs_human" for r in state["results"].values()) else "dispatch"
 
 
-def route_dispatcher(state: AgentState) -> str:
-    """Directs flow to the assigned specialist or terminates."""
-    current_id = state.get("current_subtask_id")
-    if not current_id:
-        return "end"
-
-    for task in state.get("plan", {}).get("subtasks", []):
-        if task["id"] == current_id:
-            return task["specialist"]
-
-    return "end"
-
-
-def route_after_review(state: AgentState) -> str:
-    """
-    Directs flow based on reviewer verdict:
-    1. 'approved' -> commit, unless the quality score is under the floor -> human_review_gate.
-    2. 'rejected' -> retry_specialist while error_count < 2; at the retry ceiling the
-       human_review_gate raises a TAKE_OVER ticket so a person can supply the result.
-    3. Any other verdict ('escalate', unparseable) -> human_escalation.
-    """
-    verdict = state.get("reviewer_verdict")
-
-    if verdict == "approved":
-        score = state.get("reviewer_score")
-        if score is not None and score < EscalationPolicy.QUALITY_SCORE_THRESHOLD:
-            return "human_review_gate"
-        return "commit"
-
-    if verdict == "rejected":
-        if state.get("error_count", 0) >= 2:
-            return "human_review_gate"
-        return "retry_specialist"
-
-    return "human_escalation"
-
-
-def route_after_human_gate(state: AgentState) -> str:
-    """Routes after the human review gate: blocked until approved, otherwise commit."""
-    escalation = state.get("pending_escalation")
-    if escalation and escalation.get("level") in [ApprovalLevel.APPROVE_ACTION, ApprovalLevel.TAKE_OVER]:
-        if not state.get("human_approved", False):
-            return "human_escalation"
-    return "commit"
+def finish(state: AgentState) -> dict:
+    """The deliverable is whatever no other subtask consumes: usually the writer's report."""
+    subtasks = state["plan"]["subtasks"]
+    used = {dep for t in subtasks for dep in t["dependencies"]}
+    parts = [state["results"][t["id"]]["result"] for t in subtasks if t["id"] not in used]
+    return {"final_output": "\n\n".join(parts), "status": "completed"}
 
 
 # ---------------------------------------------------------
-# 3. Assembling the State Machine Graph
+# Assembly
 # ---------------------------------------------------------
 
 def traced(name: str, node: Callable) -> Callable:
     """Charge a node's model calls to it and record how long it really took."""
     takes_config = "config" in inspect.signature(node).parameters
 
-    def run(state: AgentState, config: RunnableConfig) -> dict:
-        with role_scope(name), tracer.span(_thread_id(config), f"node_{name}", agent_role=name) as span:
-            update = node(state, config) if takes_config else node(state)
-            mine = [c for c in current().calls if c.role == name]
-            span.attributes["llm_calls_so_far"] = len(mine)
-            return update
+    def run(state: Any, config: RunnableConfig) -> Any:
+        attributes = {"subtask_id": state["subtask"]["id"]} if name == "worker" else {}
+        with role_scope(name), tracer.span(_thread_id(config), f"node_{name}", agent_role=name, attributes=attributes):
+            return node(state, config) if takes_config else node(state)
 
     return run
 
 
 def create_agent_graph(checkpointer: Optional[BaseCheckpointSaver] = None):
-    workflow = StateGraph(AgentState)
+    graph = StateGraph(AgentState)
+    graph.add_node("supervisor", traced("supervisor", supervisor_planner))
+    graph.add_node("plan_gate", traced("plan_gate", plan_gate), destinations=("supervisor", "dispatch", END))
+    graph.add_node("dispatch", lambda state: {})
+    graph.add_node("worker", traced("worker", worker))
+    graph.add_node("collect", lambda state: {})
+    graph.add_node("review_gate", traced("review_gate", review_gate), destinations=("dispatch", END))
+    graph.add_node("finish", finish)
 
-    # Register Nodes
-    workflow.add_node("supervisor", traced("supervisor", supervisor_planner))
-    workflow.add_node("plan_gate", traced("plan_gate", plan_gate_node))
-    workflow.add_node("dispatcher", traced("dispatcher", dispatcher_node))
-    workflow.add_node("researcher", traced("researcher", researcher_node))
-    workflow.add_node("coder", traced("coder", coder_node))
-    workflow.add_node("writer", traced("writer", writer_node))
-    workflow.add_node("reviewer", traced("reviewer", reviewer_node))
-    workflow.add_node("commit", traced("commit", commit_node))
-    workflow.add_node("human_review_gate", traced("human_review_gate", human_review_gate_node))
-    workflow.add_node("increment_error", traced("increment_error", update_error_counter))
-    workflow.add_node("human_escalation", traced("human_escalation", human_escalation_node))
-
-    # 1. Entry point -> Supervisor -> Plan Gate
-    workflow.set_entry_point("supervisor")
-    workflow.add_edge("supervisor", "plan_gate")
-
-    # 2. Plan Gate conditionally allows execution or pauses
-    workflow.add_conditional_edges(
-        "plan_gate",
-        route_plan_gate,
-        {
-            "dispatcher": "dispatcher",
-            "human_escalation": "human_escalation"
-        }
-    )
-
-    # 3. Dispatcher branches to specialists or END
-    workflow.add_conditional_edges(
-        "dispatcher",
-        route_dispatcher,
-        {
-            "researcher": "researcher",
-            "coder": "coder",
-            "writer": "writer",
-            "end": END,
-        }
-    )
-
-    # 4. Specialists -> Reviewer
-    workflow.add_edge("researcher", "reviewer")
-    workflow.add_edge("coder", "reviewer")
-    workflow.add_edge("writer", "reviewer")
-
-    # 5. Reviewer evaluation
-    workflow.add_conditional_edges(
-        "reviewer",
-        route_after_review,
-        {
-            "commit": "commit",
-            "retry_specialist": "increment_error",
-            "human_review_gate": "human_review_gate",
-            "human_escalation": "human_escalation",
-        }
-    )
-
-    # 6. Human Review Gate branches
-    workflow.add_conditional_edges(
-        "human_review_gate",
-        route_after_human_gate,
-        {
-            "commit": "commit",
-            "human_escalation": "human_escalation"
-        }
-    )
-    workflow.add_edge("commit", "dispatcher")
-
-    # 7. Retry path increments error count and re-dispatches
-    workflow.add_conditional_edges(
-        "increment_error",
-        route_dispatcher,
-        {
-            "researcher": "researcher",
-            "coder": "coder",
-            "writer": "writer",
-            "end": "human_escalation",
-        }
-    )
-
-    # 8. Clean finish on escalation halt
-    workflow.add_edge("human_escalation", END)
-
-    return workflow.compile(checkpointer=checkpointer)
+    graph.set_entry_point("supervisor")
+    graph.add_edge("supervisor", "plan_gate")
+    graph.add_conditional_edges("dispatch", next_steps, ["worker", "finish"])
+    graph.add_edge("worker", "collect")
+    graph.add_conditional_edges("collect", after_workers, ["review_gate", "dispatch"])
+    graph.add_edge("finish", END)
+    return graph.compile(checkpointer=checkpointer)

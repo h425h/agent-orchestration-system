@@ -1,71 +1,44 @@
 # agents/resumption.py
-from typing import Any, Dict, Optional
+"""Record a person's decision and carry the paused run on from where it stopped."""
+from typing import Any, Dict, List, Optional
+
+from langgraph.types import Command
 
 from agents.approval_queue import ReviewDecision, approval_queue
-from agents.escalation import ApprovalLevel
+from agents.state import ExecutionPlan
+
+
+def pending_ticket_ids(app: Any, config: Dict[str, Any]) -> List[str]:
+    """Tickets the checkpointed run is waiting on right now."""
+    return [i.value["ticket_id"] for task in app.get_state(config).tasks for i in task.interrupts]
 
 
 def resume_with_human_decision(
     app: Any,
-    config: Optional[Dict[str, Any]],
+    config: Dict[str, Any],
     ticket_id: str,
     decision: ReviewDecision,
     feedback: Optional[str] = None,
     modified_plan: Optional[Dict[str, Any]] = None,
-    modified_output: Optional[str] = None
+    modified_output: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Applies the human decision to the ticket and updates LangGraph checkpoint state
-    to resume graph execution.
+    Resolve one ticket and run the graph until it finishes or reaches the next decision.
+    Returns the new state. The decision applies to this ticket only.
     """
     ticket = approval_queue.get_ticket(ticket_id)
-    if not ticket:
+    if ticket is None:
         raise KeyError(f"Ticket {ticket_id} not found in approval queue.")
+    if ticket.thread_id != config["configurable"]["thread_id"]:
+        raise ValueError(f"Ticket {ticket_id} belongs to run '{ticket.thread_id}'.")
+    if ticket_id not in pending_ticket_ids(app, config):
+        raise ValueError(f"Run '{ticket.thread_id}' is not waiting on ticket {ticket_id}.")
+    if modified_plan:
+        ExecutionPlan(**modified_plan)  # refuse a broken edit before the ticket is used up
 
-    # 1. Update queue ticket record
-    approval_queue.resolve_ticket(
-        ticket_id=ticket_id,
-        decision=decision,
-        feedback=feedback,
-        modified_output=modified_output
-    )
-
-    # 2. Build state modifications according to the granular tier
-    state_update: Dict[str, Any] = {
-        "human_approved": (decision in [ReviewDecision.APPROVED, ReviewDecision.MODIFIED, ReviewDecision.TAKEN_OVER]),
-        "pending_escalation": None,
-    }
-
-    if decision == ReviewDecision.REJECTED:
-        state_update["human_approved"] = False
-        state_update["reviewer_verdict"] = "rejected"
-        state_update["reviewer_feedback"] = feedback or "Rejected by human reviewer."
-
-    elif ticket.level == ApprovalLevel.APPROVE_PLAN:
-        if decision == ReviewDecision.MODIFIED and modified_plan:
-            state_update["plan"] = modified_plan
-        state_update["reviewer_feedback"] = feedback or "Plan approved by human."
-
-    elif ticket.level == ApprovalLevel.APPROVE_ACTION:
-        if decision == ReviewDecision.MODIFIED and modified_output:
-            state_update["current_specialist_output"] = modified_output
-        state_update["reviewer_feedback"] = feedback or "Action approved by human."
-
-    elif ticket.level == ApprovalLevel.TAKE_OVER:
-        subtask_id = ticket.context.get("subtask_id")
-        takeover_deliverable = modified_output or feedback or "Deliverable provided by human operator."
-        state_update["current_specialist_output"] = takeover_deliverable
-        state_update["reviewer_verdict"] = "approved"
-        state_update["error_count"] = 0
-        state_update["completed_subtasks"] = [{
-            "id": subtask_id,
-            "specialist": "human_override",
-            "description": "Manual override deliverable",
-            "result": takeover_deliverable
-        }]
-
-    # 3. Update checkpointer state if config is provided
-    if config:
-        app.update_state(config, state_update)
-
-    return state_update
+    approval_queue.resolve_ticket(ticket_id, decision, feedback, modified_output, modified_plan)
+    answer = {"decision": decision.value, "feedback": feedback,
+              "modified_plan": modified_plan, "modified_output": modified_output}
+    for _ in app.stream(Command(resume=answer), config=config):
+        pass
+    return dict(app.get_state(config).values)

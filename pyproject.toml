@@ -8,7 +8,6 @@ dynamic = ["dependencies"]
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["scripts/live"]
 
 [tool.ruff.lint]
 select = ["E9", "F", "I", "B"]

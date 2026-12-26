@@ -1,11 +1,11 @@
 # ui/trace_explorer.py
-import time
+import json
 import uuid
 
 import streamlit as st
 
 from eval.cost_tracker import cost_tracker
-from eval.replay import replay_debugger
+from eval.replay import get_replay_debugger
 from eval.tracer import tracer
 
 
@@ -23,38 +23,9 @@ def render_trace_explorer():
     # TAB 1: Trace Explorer (Subtask 14)
     # -------------------------------------------------------------
     with tab_traces:
-        # Trace generation helper
-        with st.sidebar:
-            st.subheader("Trace Controls")
-            if st.button("Generate Sample Trace & Usage"):
-                sample_id = f"trace_{int(time.time())}"
-                # 1. Supervisor
-                s1 = tracer.start_span(sample_id, "supervisor_planning", agent_role="supervisor", attributes={"task": "Benchmark vector search 2026"})
-                time.sleep(0.04)
-                tracer.end_span(s1.span_id, status="success", attributes={"subtasks_created": 3})
-                cost_tracker.record_usage(sample_id, "supervisor", "anthropic.claude-3-5-haiku-20241022-v1:0", 1200, 350, 400.0)
-
-                # 2. Researcher & Tool
-                s2 = tracer.start_span(sample_id, "execute_researcher", agent_role="researcher", parent_span_id=s1.span_id)
-                time.sleep(0.02)
-                t1 = tracer.start_span(sample_id, "tool_web_search", agent_role="researcher", parent_span_id=s2.span_id, attributes={"query": "vector databases 2026"})
-                time.sleep(0.03)
-                tracer.end_span(t1.span_id, status="success", attributes={"results": 3})
-                tracer.end_span(s2.span_id, status="success")
-                cost_tracker.record_usage(sample_id, "researcher", "anthropic.claude-3-5-haiku-20241022-v1:0", 1800, 450, 520.0)
-
-                # 3. Reviewer
-                s3 = tracer.start_span(sample_id, "reviewer_evaluation", agent_role="reviewer", parent_span_id=s2.span_id)
-                time.sleep(0.02)
-                tracer.end_span(s3.span_id, status="success", attributes={"verdict": "approved", "score": 9.2})
-                cost_tracker.record_usage(sample_id, "reviewer", "anthropic.claude-3-5-haiku-20241022-v1:0", 900, 120, 190.0)
-
-                st.success(f"Generated trace: {sample_id}")
-                st.rerun()
-
         trace_ids = list(tracer._spans.keys())
         if not trace_ids:
-            st.info("No execution traces found. Use the sidebar button or run a task to record spans.")
+            st.info("No traces in this session yet. Traces are recorded by runs that this process started.")
         else:
             selected_trace_id = st.selectbox("Select Execution Trace ID", trace_ids, index=len(trace_ids) - 1)
             spans = tracer.get_trace_tree(selected_trace_id)
@@ -112,7 +83,7 @@ def render_trace_explorer():
                     "Total Tokens": stats["input_tokens"] + stats["output_tokens"],
                     "Cost (USD)": f"${stats['cost_usd']:.5f}",
                 })
-            st.dataframe(agent_data, use_container_width=True)
+            st.dataframe(agent_data, width="stretch")
 
     # -------------------------------------------------------------
     # TAB 3: Replay & Branch Debugger (Subtask 16)
@@ -122,7 +93,7 @@ def render_trace_explorer():
         thread_input = st.text_input("Enter Thread ID to Inspect", value="orchestrator_session")
 
         if st.button("Load Checkpoint History"):
-            history = replay_debugger.get_execution_history(thread_input)
+            history = get_replay_debugger().get_execution_history(thread_input)
             st.session_state["replay_history"] = history
             st.session_state["active_replay_thread"] = thread_input
 
@@ -142,15 +113,18 @@ def render_trace_explorer():
 
             st.divider()
             st.subheader("Branch Execution from This Step")
-            mutation_key = st.text_input("State Key to Override", value="reviewer_feedback")
-            mutation_val = st.text_area("Override Value", value="Fix performance metrics table format.")
+            mutation_key = st.selectbox("State to change", ["task", "plan"])
+            mutation_val = st.text_area("New value (JSON for a plan)", key=f"value_{mutation_key}_{selected_step_idx}",
+                                        value=step_data["values"]["task"] if mutation_key == "task"
+                                        else json.dumps(step_data["values"].get("plan"), indent=2))
 
             if st.button("Replay Branch with Mutation"):
                 new_branch_id = f"branch_{uuid.uuid4().hex[:6]}"
-                result = replay_debugger.replay_and_branch(
+                result = get_replay_debugger().replay_and_branch(
                     base_thread_id=st.session_state.get("active_replay_thread"),
                     fork_step_index=selected_step_idx,
-                    mutated_state_updates={mutation_key: mutation_val},
+                    mutated_state_updates={mutation_key: mutation_val if mutation_key == "task"
+                                           else json.loads(mutation_val)},
                     new_thread_id=new_branch_id
                 )
                 st.success(f"Execution branched to `{new_branch_id}` successfully!")

@@ -31,6 +31,8 @@ You must respond ONLY with a raw JSON object conforming to the following structu
 Rules:
 - "confidence" is your honest probability (0.0-1.0) that following this plan fully accomplishes the task. Use a value below 0.7 when the task is ambiguous, underspecified, or needs information you do not have.
 - Every dependency must reference the id of another subtask in this plan. No cycles, no self-references.
+- Subtasks without a dependency between them run at the same time. Only add a dependency when a subtask needs the other's output.
+- Use as few subtasks as the task needs. One is fine. Never more than 12.
 - Express dependencies cleanly (e.g. task_2 depends on ['task_1'] if it needs task_1's output).
 - Writer specialist tasks that synthesize deliverables should depend on preceding research/coding tasks.
 - If relevant past memories are provided, incorporate proven approaches, avoid known pitfalls, and respect stated constraints.
@@ -80,10 +82,8 @@ def parse_plan(raw_text: str) -> ExecutionPlan:
 
 def supervisor_planner(state: AgentState) -> dict:
     """
-    Supervisor LangGraph node:
-    #1. Queries long-term semantic memory for relevant past experiences.
-    #2. Injects retrieved context into the planning prompt.
-    #3. Emits a dependency-aware ExecutionPlan and sets the first active subtask ID.
+    Supervisor LangGraph node: recall similar past runs, then write a validated plan. When a person
+    rejected the last plan, the new one must address what they said.
     """
     user_task = state["task"]
 
@@ -107,6 +107,9 @@ RELEVANT PAST MEMORIES & RETRIEVED KNOWLEDGE:
 {memory_context_str}
 
 Decompose this task into an optimal execution plan, leveraging insights from past memories where applicable."""
+    if state.get("plan_feedback"):
+        prompt += (f"\n\nA person rejected this plan:\n{json.dumps(state.get('plan'))}\n"
+                   f"Their feedback, which the new plan must address: {state['plan_feedback']}")
 
     plan = None
     last_error = None
@@ -133,9 +136,4 @@ Decompose this task into an optimal execution plan, leveraging insights from pas
             f"Supervisor failed to produce a valid plan after {MAX_PLAN_ATTEMPTS} attempts: {last_error}"
         )
 
-    first_task_id = plan.subtasks[0].id if plan.subtasks else None
-
-    return {
-        "plan": plan.model_dump(),
-        "current_subtask_id": first_task_id,
-    }
+    return {"plan": plan.model_dump(), "plan_feedback": None}

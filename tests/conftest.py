@@ -70,6 +70,8 @@ socket.socket.connect = _offline_connect
 @pytest.fixture(autouse=True)
 def _clean_shared_state():
     from agents.approval_queue import approval_queue
+    from eval.tracer import tracer
     approval_queue.clear()
+    tracer.clear()
     yield
     approval_queue.clear()
