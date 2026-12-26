@@ -1,0 +1,87 @@
+{"id": "para-01", "split": "dev", "question": "Can I check whether text begins with any one of several beginnings in one go?", "kind": "paraphrase", "evidence": "can also be a tuple of prefixes to look for"}
+{"id": "para-02", "split": "test", "question": "What is the right way to tell Python that my object doesn't support adding this other kind of thing?", "kind": "paraphrase", "evidence": "does not support the operation with the supplied arguments"}
+{"id": "para-03", "split": "dev", "question": "How do I join lots of small pieces of text without quadratic slowdown?", "kind": "paraphrase", "evidence": "quadratic runtime cost"}
+{"id": "para-04", "split": "test", "question": "What does it mean when two things are equal but a dictionary only stores one of them?", "kind": "paraphrase", "evidence": "Values that compare equal (such as"}
+{"id": "para-05", "split": "dev", "question": "What stops a loop variable from vanishing once the loop is over?", "kind": "paraphrase", "evidence": "Names in the target list are not deleted when the loop is finished"}
+{"id": "para-06", "split": "test", "question": "What is the catch with testing whether something is nothing using double equals?", "kind": "paraphrase", "evidence": "never the equality operators"}
+{"id": "para-07", "split": "dev", "question": "Why do my string hashes differ every time I restart the interpreter?", "kind": "paraphrase", "evidence": "salted"}
+{"id": "para-08", "split": "test", "question": "Which method runs when I look up an attribute that isn't there?", "kind": "paraphrase", "evidence": "Called when the default attribute access fails with an"}
+{"id": "para-09", "split": "dev", "question": "How can a class customise what happens when someone subclasses it?", "kind": "paraphrase", "evidence": "This method is called whenever the containing class is subclassed"}
+{"id": "para-10", "split": "test", "question": "Why does changing a local name inside a nested function not affect the outer function's variable?", "kind": "paraphrase", "evidence": "its nonlocal scopes are the local scopes of the enclosing functions"}
+{"id": "para-11", "split": "dev", "question": "How do I force callers to spell out an argument's name?", "kind": "paraphrase", "evidence": "are keyword-only parameters and may only be passed by keyword"}
+{"id": "para-12", "split": "test", "question": "If I stash a mutable default like an empty list in a function signature, why does it keep growing between calls?", "kind": "paraphrase", "evidence": "the default parameter value is in effect modified"}
+{"id": "para-13", "split": "dev", "question": "Do I get the last value or the last test when I chain boolean operators?", "kind": "paraphrase", "evidence": "return the last evaluated argument"}
+{"id": "para-14", "split": "test", "question": "I want to chop a sentence into words no matter how much blank space separates them.", "kind": "paraphrase", "evidence": "are regarded as a single separator"}
+{"id": "para-15", "split": "dev", "question": "Is it safe to rely on the garbage collector to shut a file for me?", "kind": "paraphrase", "evidence": "do not depend on immediate finalization of objects when they become unreachable"}
+{"id": "para-16", "split": "test", "question": "How can my own object hide an error raised inside its managed block?", "kind": "paraphrase", "evidence": "wishes to suppress the exception"}
+{"id": "para-17", "split": "dev", "question": "Can I swap a value into a tuple if the tuple holds a list?", "kind": "paraphrase", "evidence": "the collection of objects it contains cannot be changed"}
+{"id": "para-18", "split": "test", "question": "How do I write a number with a comma between the thousands?", "kind": "paraphrase", "evidence": "Inserts a comma every 3 digits"}
+{"id": "para-19", "split": "dev", "question": "How do I jump into the debugger right after my program crashes?", "kind": "paraphrase", "evidence": "enter post-mortem debugging of the given exception"}
+{"id": "para-20", "split": "test", "question": "How do I turn off all the sanity checks in production without editing the code?", "kind": "paraphrase", "evidence": "when optimization is requested"}
+{"id": "para-21", "split": "dev", "question": "What turns an ordinary function into one that hands back values lazily, one at a time?", "kind": "paraphrase", "evidence": "sufficient to cause that definition to create a generator function"}
+{"id": "para-22", "split": "test", "question": "How do I make instances use less memory by not giving each one its own dictionary?", "kind": "paraphrase", "evidence": "explicitly declare data members"}
+{"id": "para-23", "split": "dev", "question": "Which has priority, minus sign or exponent?", "kind": "paraphrase", "evidence": "binds more tightly than unary operators on its left"}
+{"id": "para-24", "split": "test", "question": "How do comparisons like a < b < c work without evaluating the middle twice?", "kind": "paraphrase", "evidence": "is evaluated only once"}
+{"id": "para-25", "split": "dev", "question": "When both the body and the cleanup block hand back a value, which one wins?", "kind": "paraphrase", "evidence": "will always be the last one executed"}
+{"id": "iden-01", "split": "dev", "question": "What does dict.setdefault return?", "kind": "identifier", "evidence": "If not, insert"}
+{"id": "iden-02", "split": "test", "question": "What is __class_getitem__ for?", "kind": "identifier", "evidence": "Return an object representing the specialization of a generic class"}
+{"id": "iden-03", "split": "dev", "question": "What does __match_args__ control?", "kind": "identifier", "evidence": "This class variable can be assigned a tuple of strings"}
+{"id": "iden-04", "split": "test", "question": "What does co_flags contain?", "kind": "identifier", "evidence": "is set if the function uses the"}
+{"id": "iden-05", "split": "dev", "question": "What does str.partition return when the separator is missing?", "kind": "identifier", "evidence": "return a 3-tuple containing the string itself, followed by"}
+{"id": "iden-06", "split": "test", "question": "What does __set_name__ receive?", "kind": "identifier", "evidence": "Automatically called at the time the owning class"}
+{"id": "iden-07", "split": "dev", "question": "What does except* do with an ExceptionGroup?", "kind": "identifier", "evidence": "the group of unhandled exceptions is merged"}
+{"id": "iden-08", "split": "test", "question": "What does __prepare__ do for a metaclass?", "kind": "identifier", "evidence": "namespace is initialised as an empty ordered mapping"}
+{"id": "iden-09", "split": "dev", "question": "What does __length_hint__ return?", "kind": "identifier", "evidence": "Should return an estimated length for the object"}
+{"id": "iden-10", "split": "test", "question": "What does str.expandtabs do?", "kind": "identifier", "evidence": "all tab characters are replaced by one or more spaces"}
+{"id": "iden-11", "split": "dev", "question": "What does the nonlocal statement do?", "kind": "identifier", "evidence": "rebind"}
+{"id": "iden-12", "split": "test", "question": "What does __call__ let me do?", "kind": "identifier", "evidence": "Called when the instance is “called” as a function"}
+{"id": "iden-13", "split": "dev", "question": "What does __missing__ do on a dict subclass?", "kind": "identifier", "evidence": "calls that method with the key"}
+{"id": "iden-14", "split": "test", "question": "What does str.casefold do that lower does not?", "kind": "identifier", "evidence": "Casefolding is similar to lowercasing but more aggressive"}
+{"id": "iden-15", "split": "dev", "question": "What does str.zfill do with a leading sign?", "kind": "identifier", "evidence": "rather than before"}
+{"id": "iden-16", "split": "test", "question": "When is __del__ called?", "kind": "identifier", "evidence": "Called when the instance is about to be destroyed"}
+{"id": "iden-17", "split": "dev", "question": "What does dict.popitem remove in current versions?", "kind": "identifier", "evidence": "Pairs are returned in"}
+{"id": "iden-18", "split": "test", "question": "What does raise ... from None do?", "kind": "identifier", "evidence": "Exception chaining can be explicitly suppressed"}
+{"id": "iden-19", "split": "dev", "question": "What does __index__ have to return?", "kind": "identifier", "evidence": "losslessly convert the numeric object to an integer object"}
+{"id": "iden-20", "split": "test", "question": "What does tb_lineno mean?", "kind": "identifier", "evidence": "Gives the line number where the exception occurred"}
+{"id": "iden-21", "split": "dev", "question": "What does pdb's 'until' command do?", "kind": "identifier", "evidence": "continue execution until the line with a number greater than the current one is reached"}
+{"id": "iden-22", "split": "test", "question": "What is __future__ annotations or a future statement?", "kind": "identifier", "evidence": "directive to the compiler that a particular module should be compiled"}
+{"id": "iden-23", "split": "dev", "question": "What does the 'g' presentation type do for floats?", "kind": "identifier", "evidence": "General format"}
+{"id": "iden-24", "split": "test", "question": "What does the !r conversion do in a format string?", "kind": "identifier", "evidence": "Three conversion flags are currently supported"}
+{"id": "plai-01", "split": "dev", "question": "Can a default value come before a parameter without one?", "kind": "plain", "evidence": "all following parameters up until the"}
+{"id": "plai-02", "split": "test", "question": "How do I write a wildcard pattern in a match statement?", "kind": "plain", "evidence": "A wildcard pattern always succeeds"}
+{"id": "plai-03", "split": "dev", "question": "What are the rules for class scope and name resolution in methods?", "kind": "plain", "evidence": "does not extend to the code blocks of"}
+{"id": "plai-04", "split": "test", "question": "What does an import statement with multiple dots mean?", "kind": "plain", "evidence": "Two dots means up one package level"}
+{"id": "plai-05", "split": "dev", "question": "What is the largest Unicode code point a string can hold?", "kind": "plain", "evidence": "All the code points in the range"}
+{"id": "plai-06", "split": "test", "question": "What is the difference between bytes and bytearray?", "kind": "plain", "evidence": "bytearray object is a mutable array"}
+{"id": "plai-07", "split": "dev", "question": "How do I make a class unhashable?", "kind": "plain", "evidence": "correctly identified as unhashable"}
+{"id": "plai-08", "split": "test", "question": "Are range objects memory efficient?", "kind": "plain", "evidence": "will always take the same (small) amount of memory"}
+{"id": "plai-09", "split": "dev", "question": "How does slice assignment with a step work on lists?", "kind": "plain", "evidence": "must have the same length as the slice it is replacing"}
+{"id": "plai-10", "split": "test", "question": "How do lists sort in place?", "kind": "plain", "evidence": "using only"}
+{"id": "plai-11", "split": "dev", "question": "What does the backslash do inside a string literal?", "kind": "plain", "evidence": "character is used to give special meaning to otherwise ordinary characters"}
+{"id": "plai-12", "split": "test", "question": "What does calling an async def function return?", "kind": "plain", "evidence": "is called a coroutine function"}
+{"id": "plai-13", "split": "dev", "question": "What is the method resolution order used for in classes?", "kind": "plain", "evidence": "C3 method resolution order"}
+{"id": "plai-14", "split": "test", "question": "Does the else clause of a while loop run after break?", "kind": "plain", "evidence": "terminates the loop without executing the"}
+{"id": "plai-15", "split": "dev", "question": "Are dictionaries ordered by insertion?", "kind": "plain", "evidence": "Dictionaries preserve insertion order"}
+{"id": "plai-16", "split": "test", "question": "How are decorators applied to a function?", "kind": "plain", "evidence": "The result must be a callable, which is invoked with the function object as the only argument"}
+{"id": "plai-17", "split": "dev", "question": "How are the target lists of an assignment unpacked with a starred target?", "kind": "plain", "evidence": "contains one target prefixed with an asterisk, called a “starred” target"}
+{"id": "plai-18", "split": "test", "question": "What happens to the target name at the end of an except clause?", "kind": "plain", "evidence": "it is cleared at the end of the"}
+{"id": "plai-19", "split": "dev", "question": "How is private name mangling done?", "kind": "plain", "evidence": "private names are transformed to a longer form"}
+{"id": "plai-20", "split": "test", "question": "When is a guard evaluated in a match statement?", "kind": "plain", "evidence": "If the pattern succeeded, evaluate the"}
+{"id": "plai-21", "split": "dev", "question": "What values are considered false?", "kind": "plain", "evidence": "constants defined to be false"}
+{"id": "plai-22", "split": "test", "question": "How are keyword arguments matched to parameters in a call?", "kind": "plain", "evidence": "If keyword arguments are present, they are first converted to positional arguments"}
+{"id": "unan-01", "split": "dev", "question": "How do I train a random forest classifier?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-02", "split": "test", "question": "How do I profile memory usage of my program?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-03", "split": "dev", "question": "How do I publish a wheel to PyPI?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-04", "split": "test", "question": "How do I install a package from GitHub with pip?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-05", "split": "dev", "question": "How do I send an HTTP POST request?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-06", "split": "test", "question": "How do I set a timeout on a socket?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-07", "split": "dev", "question": "How do I start a process pool to use all CPU cores?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-08", "split": "test", "question": "What does the borrow checker do in Rust?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-09", "split": "dev", "question": "How do I read a CSV file with pandas?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-10", "split": "test", "question": "How do I parse command line flags with argparse?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-11", "split": "dev", "question": "How do I connect to a PostgreSQL database?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-12", "split": "test", "question": "How do I mock a function in pytest?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-13", "split": "dev", "question": "How do I plot a histogram with matplotlib?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-14", "split": "test", "question": "How do I run several coroutines concurrently with asyncio.gather?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-15", "split": "dev", "question": "What is the syntax for a SQL left join?", "kind": "unanswerable", "evidence": null}
+{"id": "unan-16", "split": "test", "question": "How do I create a virtual environment?", "kind": "unanswerable", "evidence": null}

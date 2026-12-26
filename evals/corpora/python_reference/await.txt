@@ -1,0 +1,9 @@
+Await expression
+****************
+
+Suspend the execution of *coroutine* on an *awaitable* object. Can
+only be used inside a *coroutine function*.
+
+   await_expr ::= "await" primary
+
+Added in version 3.5.
