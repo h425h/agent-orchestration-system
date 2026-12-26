@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -26,8 +27,9 @@ from runtime.spend import SpendLedger
 settings.load()
 logger = logging.getLogger(__name__)
 
-# Haiku 5.5 is listed at a tenth of the Haiku 4.5 price. global. avoids the 10% regional premium.
-DEFAULT_MODEL = "global.anthropic.claude-haiku-5-5"
+# Haiku 5.5 is listed at a tenth of this price, but many AWS accounts cannot use it yet. If
+# `python cli.py check` says yours can, set MODEL_FAST. global. avoids the 10% regional premium.
+DEFAULT_MODEL = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
 MODEL_FAST = os.getenv("MODEL_FAST", DEFAULT_MODEL)
 MODEL_STRONG = os.getenv("MODEL_STRONG", DEFAULT_MODEL)
 
@@ -120,8 +122,12 @@ class BedrockLLM:
             raise ModelResponseError(f"{self.model_id} returned no text (stop reason: {reply.stop_reason})")
         return reply.text
 
-    def converse(self, turns: list, system_prompt: str = None, tools: list = None, max_tokens: int = 2048) -> Reply:
-        """One Converse turn. `turns` and `tools` use Bedrock's own message format."""
+    def converse(self, turns: list, system_prompt: str = None, tools: list = None, max_tokens: int = 2048,
+                 cache_prompt: bool = False) -> Reply:
+        """
+        One Converse turn. `turns` and `tools` use Bedrock's own message format. `cache_prompt` is for
+        long conversations: everything up to the last turn is then re-read cheaply on the next call.
+        """
         settings = _family_settings(self.model_id)
         request: Dict[str, Any] = {
             "modelId": self.model_id, "messages": turns, "inferenceConfig": {"maxTokens": max_tokens},
@@ -134,6 +140,8 @@ class BedrockLLM:
             request["system"] = [{"text": system_prompt}]
         if tools:
             request["toolConfig"] = {"tools": tools}
+        if cache_prompt:
+            request = _with_cache_points(request)
 
         response = self._send(request, max_tokens)
         message = response["output"]["message"]
@@ -158,7 +166,8 @@ class BedrockLLM:
         def send() -> tuple:
             response = self.client.converse(**request)
             usage = response.get("usage") or {}
-            return response, int(usage.get("inputTokens", 0)), int(usage.get("outputTokens", 0))
+            return response, Usage(int(usage.get("inputTokens", 0)), int(usage.get("outputTokens", 0)),
+                                   int(usage.get("cacheReadInputTokens", 0)), int(usage.get("cacheWriteInputTokens", 0)))
 
         response = _metered(self.model_id, _estimate_input_tokens(request), max_tokens, send,
                             billed=not self._injected)
@@ -169,13 +178,34 @@ class BedrockLLM:
         return response
 
 
+def _with_cache_points(request: Dict[str, Any]) -> Dict[str, Any]:
+    """Mark the end of the fixed part (tools, system) and of the conversation so far."""
+    point = {"cachePoint": {"type": "default"}}
+    marked = dict(request)
+    if "system" in request:
+        marked["system"] = [*request["system"], point]
+    if "toolConfig" in request:
+        marked["toolConfig"] = {**request["toolConfig"], "tools": [*request["toolConfig"]["tools"], point]}
+    last = request["messages"][-1]
+    marked["messages"] = [*request["messages"][:-1], {**last, "content": [*last["content"], point]}]
+    return marked
+
+
+@dataclass(frozen=True)
+class Usage:
+    input_tokens: int       # the part of the prompt that was not cached
+    output_tokens: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+
+
 def _metered(model_id: str, input_tokens: int, output_tokens: int, send: Callable[[], tuple], billed: bool) -> Any:
     """
-    Reserve the worst case, send, then settle the real cost. `send` returns (response, tokens in,
-    tokens out). Every Bedrock request in the project goes through here.
+    Reserve the worst case, send, then settle the real cost. `send` returns (response, Usage). Every
+    Bedrock request in the project goes through here.
     """
     run = current()
-    worst_case = cost_usd(model_id, input_tokens, output_tokens)
+    worst_case = cost_usd(model_id, 0, output_tokens, cache_write=input_tokens)  # storing a prompt costs the most
     if worst_case is None:
         raise ValueError(f"no price for {model_id}; add it to runtime/pricing.py so spending can be capped")
     run.budget.reserve(worst_case)
@@ -188,16 +218,19 @@ def _metered(model_id: str, input_tokens: int, output_tokens: int, send: Callabl
         try:
             with tracer.span(run.run_id, f"chat {model_id}", attributes={
                     "gen_ai.provider.name": "aws.bedrock", "gen_ai.request.model": model_id}) as span:
-                response, tokens_in, tokens_out = send()
-                span.attributes.update({"gen_ai.usage.input_tokens": tokens_in, "gen_ai.usage.output_tokens": tokens_out})
+                response, used = send()
+                tokens_in = used.input_tokens + used.cache_read + used.cache_write
+                span.attributes.update({"gen_ai.usage.input_tokens": tokens_in,
+                                        "gen_ai.usage.output_tokens": used.output_tokens,
+                                        "gen_ai.usage.cache_read.input_tokens": used.cache_read})
         except (ClientError, BotoCoreError) as exc:
             if isinstance(exc, (ReadTimeoutError, ConnectionClosedError)):
                 actual = worst_case  # AWS may have done the work and billed it
-            raise ModelUnavailable(_explain(exc)) from exc
-        actual = cost_usd(model_id, tokens_in, tokens_out) or 0.0
+            raise ModelUnavailable(_explain(exc, model_id)) from exc
+        actual = cost_usd(model_id, used.input_tokens, used.output_tokens, used.cache_read, used.cache_write) or 0.0
         stop_reason = response.get("stopReason", "") if isinstance(response, dict) else ""
-        run.record(LLMCall(model_id, tokens_in, tokens_out, round((time.perf_counter() - start) * 1000, 1),
-                           stop_reason, cost_usd=actual))
+        run.record(LLMCall(model_id, tokens_in, used.output_tokens, round((time.perf_counter() - start) * 1000, 1),
+                           stop_reason, cost_usd=actual, prompt_cache_read=used.cache_read))
         return response
     finally:
         run.budget.settle(worst_case, actual)
@@ -218,25 +251,36 @@ class TitanEmbeddings:
 
         def send() -> tuple:
             answer = json.loads(self._client.invoke_model(modelId=self.model_id, body=json.dumps(body))["body"].read())
-            return answer, int(answer.get("inputTextTokenCount", 0)), 0
+            return answer, Usage(int(answer.get("inputTextTokenCount", 0)))
 
         return _metered(self.model_id, len(text) // 2 + 10, 0, send, billed=not self._injected)["embedding"]
 
 
-def _explain(exc: Exception) -> str:
-    """A short reason with a next step. Never includes request headers or credentials."""
-    code = exc.response["Error"].get("Code", "") if isinstance(exc, ClientError) else type(exc).__name__
-    hints = {
-        "AccessDeniedException": "the IAM user needs bedrock:InvokeModel, and the model must be enabled in this Region",
-        "UnrecognizedClientException": "the access key or secret in .env is not valid",
-        "InvalidSignatureException": "the secret access key in .env does not match the key id",
-        "ExpiredTokenException": "the temporary credentials have expired",
-        "NoCredentialsError": "add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY to .env",
-        "ThrottlingException": "too many requests; wait or lower the concurrency",
-        "403": "the network refused the connection to Bedrock, before AWS saw it",
-    }
-    detail = "" if code in hints else f" {str(exc)[:300]}"
-    return f"Bedrock call failed ({code or 'unknown'}): {hints.get(code, '')}{detail}".strip()
+def _explain(exc: Exception, model_id: str) -> str:
+    """A short reason with a next step. Never includes request headers, credentials or the account id."""
+    if not isinstance(exc, ClientError):
+        code, message = type(exc).__name__, str(exc)
+    else:
+        code, message = exc.response["Error"].get("Code", "unknown"), exc.response["Error"].get("Message", "")
+    if code == "AccessDeniedException":
+        # AWS uses one code for two different problems, and they need different fixes.
+        if "not available for this account" in message:
+            hint = f"this AWS account cannot use {model_id}. Set MODEL_FAST in .env to a model it can use"
+        elif "not authorized to perform" in message:
+            hint = f"the IAM user has no permission for {model_id}. Allow bedrock:InvokeModel on it"
+        else:
+            hint = "check the IAM policy and that the model is enabled in this Region"
+    else:
+        hint = {
+            "UnrecognizedClientException": "the access key or secret in .env is not valid",
+            "InvalidSignatureException": "the secret access key in .env does not match the key id",
+            "ExpiredTokenException": "the temporary credentials have expired",
+            "NoCredentialsError": "add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY to .env",
+            "ThrottlingException": "too many requests; wait or lower the concurrency",
+            "ResourceNotFoundException": f"{model_id} does not exist or has been retired",
+            "403": "the network refused the connection to Bedrock, before AWS saw it",
+        }.get(code, re.sub(r"\b\d{12}\b", "<account>", message)[:300])
+    return f"Bedrock call failed ({code}): {hint}"
 
 
 _ledger: Optional[SpendLedger] = None

@@ -39,7 +39,7 @@ python cli.py run "Compare the exit terms in every customer contract" --docs exa
 
 `--docs` takes any folder of `.md`, `.txt`, `.csv`, `.rst` or `.pdf` files. Other commands: `tickets`, `decide`, `continue`, `history`, `ui`.
 
-The default model is Claude Haiku 5.5. Set `MODEL_FAST` or `MODEL_STRONG` in `.env` to change it.
+The default model is Claude Haiku 4.5. Set `MODEL_FAST` or `MODEL_STRONG` in `.env` to change it; Haiku 5.5 is about ten times cheaper if your AWS account can use it.
 
 ## How it works
 
